@@ -460,9 +460,10 @@ var BOSE_SPP_UUID = "9b26d8c0-a8ed-440b-95b0-c4714a518bcc"
 var REDMI_FD2D_UUID = "0000fd2d-0000-1000-8000-00805f9b34fb"
 var AIROHA_RACE_UUID = "00000000-0000-0000-0099-aabbccddeeff"
 
-// The UUIDs `bluetoothctl info <address>` printed, lowercased.
-// Quickshell.Bluetooth exposes no uuids property, so the SDP record is read the
-// way a person would read it:
+// The UUIDs `bluetoothctl info <address>` printed, lowercased. That listing
+// is what owners capture (docs/captures/*-bluetoothctl.txt) and what the tests
+// read the captured records with; the follower itself asks BlueZ directly,
+// below. The SDP record is read the way a person would read it:
 //
 //   \tUUID: Vendor specific           (956c7b26-d49a-4ba8-b03f-b17d393cb6e2)
 //
@@ -476,6 +477,68 @@ function uuidsFromBluetoothctl(text) {
     if (found) out.push(found[1].toLowerCase())
   }
   return out
+}
+
+// ---- What the follower asks BlueZ, and when the answer is final.
+//
+// A device that has just connected for the first time has not been read yet:
+// BlueZ signals Connected when the link comes up, and until its SDP search
+// finishes, the device's UUIDs property holds only what the device broadcast
+// while it was being discovered (its EIR), not its service record. A vendor
+// channel is often missing from that list (a soundcore Liberty 5, paired on
+// 2026-12-02, was missing its 0cf12d31-… UUID), and with nothing claimed the
+// BLE-address row took it and sent JBL frames to Soundcore earbuds until the
+// shell restarted. The UUIDs are final once ServicesResolved says the search
+// for this connection has finished. A device whose services BlueZ has cached
+// already lists them all on connect.
+//
+// One busctl call reads both, ServicesResolved first: busctl asks for the
+// properties in the order given, so a "true" means the UUID list read after
+// it is the finished one. In the other order the search could finish between
+// the two reads and its partial list would be taken as final.
+function uuidProbeCommand(dbusPath) {
+  var path = str(dbusPath).trim()
+  if (path === "") return []
+  return ["/usr/bin/busctl", "--system", "--json=short", "get-property",
+          "org.bluez", path, "org.bluez.Device1", "ServicesResolved", "UUIDs"]
+}
+
+// What that call printed: one JSON value per line, `{"type":"b","data":true}`
+// then `{"type":"as","data":[…]}`. Returns { resolved, uuids } with the UUIDs
+// lowercased, or null when the output is not those two lines (a device that is
+// gone, BlueZ not running), which tells the caller nothing about the device.
+function uuidProbeResult(text) {
+  var resolved = null
+  var uuids = null
+  var lines = str(text).split("\n")
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i].trim()
+    if (line === "") continue
+    var value
+    try { value = JSON.parse(line) } catch (e) { return null }
+    if (!value || typeof value !== "object") return null
+    if (value.type === "b" && resolved === null) resolved = value.data === true
+    else if (value.type === "as" && uuids === null && Array.isArray(value.data)) {
+      uuids = []
+      for (var j = 0; j < value.data.length; j++) uuids.push(str(value.data[j]).trim().toLowerCase())
+    }
+  }
+  if (resolved === null || uuids === null) return null
+  return { resolved: resolved, uuids: uuids }
+}
+
+// How often, and for how long, a follower asks again while BlueZ is still
+// searching. Twenty tries a second apart: a first pairing finishes its search
+// in a few seconds, and a device whose search never finishes is read as it
+// stands after that, as it always was.
+var UUID_PROBE_INTERVAL_MS = 1000
+var UUID_PROBE_ATTEMPTS = 20
+
+// Whether the list from this probe is final: BlueZ says the search for this
+// connection is done, or the follower has asked as many times as it will.
+function uuidProbeSettled(result, attempts) {
+  if (result && result.resolved === true) return true
+  return Number(attempts) >= UUID_PROBE_ATTEMPTS
 }
 
 // ---- The brands, one row each.
@@ -615,7 +678,12 @@ function rowClaims(row, id) {
 // The backend to run for this device — a row's name — or "" for a device no
 // path can reach. SDP UUIDs win because they come from the device's own
 // record; a known BLE address only says the Message Stream is up.
-function controlBackend(uuids, bleAddress, reportedName) {
+//
+// `uuidsSettled` false means the list may still grow (see uuidProbeSettled):
+// a UUID already in it is the device's own claim and is acted on, but the
+// absence of one is not yet evidence, so the BLE-address row, which takes
+// whatever nothing else claimed, waits. Left out, the list counts as final.
+function controlBackend(uuids, bleAddress, reportedName, uuidsSettled) {
   var list = uuids || []
   var ids = []
   for (var i = 0; i < list.length; i++) ids.push(str(list[i]).trim().toLowerCase())
@@ -626,7 +694,7 @@ function controlBackend(uuids, bleAddress, reportedName) {
         if (ids.indexOf(row.modelUuids[m]) !== -1) return row.name
     }
     if (row.ble) {
-      if (str(bleAddress).trim() !== "") return row.name
+      if (uuidsSettled !== false && str(bleAddress).trim() !== "") return row.name
       continue
     }
     for (var j = 0; j < ids.length; j++)
