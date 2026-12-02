@@ -1916,9 +1916,14 @@ Off, ANC and Ambient were each written from `soundcore-bridge` and read back
 from the device; the bridge printed `ambient`, `anc`, `off`, `ambient` as the
 earbuds reported them, and the session ended in the mode it started in.
 Battery — left, right and case — comes from Fast Pair (`gfps-reader`).
-Not tested: a mode changed on the earbuds themselves (no unprompted `06 01` was
-seen while listening for 90 s with nobody touching them, so whether a gesture
-reaches the row is unknown), the adaptive and transport noise-cancelling
+A mode changed on the earbuds reaches the row: with the plugin's own bridge
+holding the channel, the owner cycled the mode by touch and `modeFor` followed
+it, `off`, `anc`, `ambient`, `off`, `anc` about two seconds apart, with the panel
+untouched. The bridge only changes its mode on a `01 01` or `06 01` it parses,
+so the earbuds announce the change unprompted; those frames were not recorded,
+because the bridge held the channel, and the pin does not invent them. With
+nobody touching the earbuds, 90 s of listening brought no `06 01` at all.
+Not tested: the adaptive and transport noise-cancelling
 sub-modes, the manual level, wind suppression, the transparency sub-mode,
 charging state, and whether the listening mode is audibly what was reported.
 
