@@ -170,9 +170,11 @@ Headphones not on the list? [Add yours](#add-your-own-headphones).
 <table>
 <tr>
 <td width="50%"><img src="docs/gallery/soundcore-liberty-5.png" alt="soundcore Liberty 5: left, right and case, Off / ANC / Ambient" width="100%"></td>
+<td width="50%"></td>
 </tr>
 <tr>
 <td align="center">soundcore Liberty 5 — <a href="https://github.com/ncr">@ncr</a></td>
+<td align="center"></td>
 </tr>
 </table>
 
