@@ -627,6 +627,129 @@ Deno.test("controlBackend picks the protocol the device advertises", () => {
   assertEquals(Model.controlBackend([], "   "), "");
 });
 
+// What `busctl --json=short get-property … ServicesResolved UUIDs` printed on
+// 2026-12-02 for the maintainer's soundcore Liberty 5, connected, with its
+// SDP search done.
+const LIBERTY_5_PROBE = [
+  '{"type":"b","data":true}',
+  '{"type":"as","data":["00000001-0000-1000-8000-00805f9b34fb","00001101-0000-1000-8000-00805f9b34fb","0000110b-0000-1000-8000-00805f9b34fb","0000110c-0000-1000-8000-00805f9b34fb","0000110e-0000-1000-8000-00805f9b34fb","0000110f-0000-1000-8000-00805f9b34fb","0000111e-0000-1000-8000-00805f9b34fb","00001124-0000-1000-8000-00805f9b34fb","00001200-0000-1000-8000-00805f9b34fb","00001203-0000-1000-8000-00805f9b34fb","00001800-0000-1000-8000-00805f9b34fb","00001801-0000-1000-8000-00805f9b34fb","0cf12d31-fac3-4553-bd80-d6832e7b3957","66666666-6666-6666-6666-666666666666","99999999-9999-9999-9999-999999999999","df21fe2c-2515-4fdb-8886-f12c4d67927c"]}',
+  "",
+].join("\n");
+// The same call the same day for the maintainer's JBL TUNE230NC TWS, in its
+// case: ServicesResolved is false whenever no search has finished for the
+// current connection.
+const JBL_TUNE230NC_PROBE = [
+  '{"type":"b","data":false}',
+  '{"type":"as","data":["00000001-0000-1000-8000-00805f9b34fb","00001101-0000-1000-8000-00805f9b34fb","0000110b-0000-1000-8000-00805f9b34fb","0000110c-0000-1000-8000-00805f9b34fb","0000110d-0000-1000-8000-00805f9b34fb","0000110e-0000-1000-8000-00805f9b34fb","0000110f-0000-1000-8000-00805f9b34fb","0000111e-0000-1000-8000-00805f9b34fb","00001200-0000-1000-8000-00805f9b34fb","00001203-0000-1000-8000-00805f9b34fb","66666666-6666-6666-6666-666666666666","81c2e72a-0591-443e-a1ff-05f988593351","8a482a08-5507-42ac-b673-a88df48b3fc7","931c7e8a-540f-4686-b798-e8df0a2ad9f7","df21fe2c-2515-4fdb-8886-f12c4d67927c","f8d1fbe4-7966-4334-8024-ff96c9330e15"]}',
+  "",
+].join("\n");
+
+Deno.test("uuidProbeCommand asks for ServicesResolved before UUIDs", () => {
+  // busctl reads the properties in the order given. ServicesResolved first
+  // means a "true" vouches for the list read after it.
+  assertEquals(Model.uuidProbeCommand("/org/bluez/hci0/dev_00_7F_1D_71_D4_C6"), [
+    "/usr/bin/busctl", "--system", "--json=short", "get-property",
+    "org.bluez", "/org/bluez/hci0/dev_00_7F_1D_71_D4_C6", "org.bluez.Device1",
+    "ServicesResolved", "UUIDs",
+  ]);
+  assertEquals(Model.uuidProbeCommand(""), []);
+  assertEquals(Model.uuidProbeCommand(undefined), []);
+});
+
+Deno.test("uuidProbeResult reads busctl's two lines", () => {
+  const liberty = Model.uuidProbeResult(LIBERTY_5_PROBE);
+  assertEquals(liberty.resolved, true);
+  assertEquals(liberty.uuids.length, 16);
+  assertEquals(liberty.uuids.includes("0cf12d31-fac3-4553-bd80-d6832e7b3957"), true);
+  const jbl = Model.uuidProbeResult(JBL_TUNE230NC_PROBE);
+  assertEquals(jbl.resolved, false);
+  assertEquals(jbl.uuids.length, 16);
+  // Lowercased like every other list the model compares.
+  assertEquals(
+    Model.uuidProbeResult('{"type":"b","data":true}\n{"type":"as","data":["0CF12D31-FAC3-4553-BD80-D6832E7B3957"]}'),
+    { resolved: true, uuids: ["0cf12d31-fac3-4553-bd80-d6832e7b3957"] },
+  );
+  // A device that lists nothing yet is an answer, not a failure.
+  assertEquals(
+    Model.uuidProbeResult('{"type":"b","data":false}\n{"type":"as","data":[]}'),
+    { resolved: false, uuids: [] },
+  );
+  // Output that is not both lines says nothing about the device.
+  assertEquals(Model.uuidProbeResult(""), null);
+  assertEquals(Model.uuidProbeResult(null), null);
+  assertEquals(Model.uuidProbeResult('{"type":"b","data":true}'), null);
+  assertEquals(Model.uuidProbeResult('{"type":"as","data":[]}'), null);
+  assertEquals(
+    Model.uuidProbeResult('Failed to get property ServicesResolved on interface org.bluez.Device1: Unknown object'),
+    null,
+  );
+});
+
+Deno.test("uuidProbeSettled waits for ServicesResolved, then gives up", () => {
+  assertEquals(Model.uuidProbeSettled({ resolved: true, uuids: [] }, 1), true);
+  assertEquals(Model.uuidProbeSettled({ resolved: false, uuids: [] }, 1), false);
+  assertEquals(
+    Model.uuidProbeSettled({ resolved: false, uuids: [] }, Model.UUID_PROBE_ATTEMPTS - 1),
+    false,
+  );
+  // A search that never finishes: the list is read as it stands, as it was
+  // before there was any waiting.
+  assertEquals(
+    Model.uuidProbeSettled({ resolved: false, uuids: [] }, Model.UUID_PROBE_ATTEMPTS),
+    true,
+  );
+});
+
+// Seen on 2026-12-02: a soundcore Liberty 5 paired for the first time was
+// probed when BlueZ said Connected, before its SDP search had finished, so
+// its vendor UUID was not in the list; the Fast Pair stream then announced
+// its BLE address, and the BLE-address row ran jbl-bridge against Soundcore
+// earbuds until the shell restarted. The list without that UUID stands in for
+// what the probe saw; BlueZ hands out the discovery-time (EIR) UUIDs until
+// the search ends.
+Deno.test("an unfinished UUID list does not hand a device to the BLE-address row", () => {
+  const full = Model.uuidProbeResult(LIBERTY_5_PROBE).uuids;
+  const early = full.filter((id) => !id.startsWith(Model.SOUNDCORE_UUID_PREFIX));
+  const ble = "00:7F:1D:71:D4:C7";
+  const name = "soundcore Liberty 5";
+  // Before the search ends: nothing yet, rather than the wrong bridge.
+  assertEquals(Model.controlBackend(early, ble, name, false), "");
+  assertEquals(Model.controlBackend([], ble, name, false), "");
+  // After it: the vendor UUID is there and the soundcore row takes it.
+  assertEquals(Model.controlBackend(full, ble, name, true), "soundcore");
+  // A UUID already in an unfinished list is the device's own claim and is
+  // acted on straight away; only the BLE-address row waits.
+  assertEquals(Model.controlBackend(full, ble, name, false), "soundcore");
+  // A final list with no claim leaves the BLE address deciding, as before —
+  // a JBL pair keeps its bridge.
+  const jbl = Model.uuidProbeResult(JBL_TUNE230NC_PROBE).uuids;
+  assertEquals(Model.controlBackend(jbl, ble, "JBL TUNE230NC TWS", true), "jbl");
+  assertEquals(Model.controlBackend(jbl, ble, "JBL TUNE230NC TWS", false), "");
+  // Callers that say nothing about settling keep the old reading.
+  assertEquals(Model.controlBackend(jbl, ble, "JBL TUNE230NC TWS"), "jbl");
+  assertEquals(Model.controlBackend(early, ble), "jbl");
+});
+
+Deno.test("waiting for the UUID list changes no row but the BLE-address one", () => {
+  // Every UUID-claimed row picks its device the same whether or not the list
+  // is final; this change is about the row that claims by absence alone.
+  for (const row of Model.BACKENDS) {
+    if (row.ble) continue;
+    const names = row.modelNames || [""];
+    const ids = row.uuids || row.modelUuids ||
+      (row.uuidPrefix ? [row.uuidPrefix + "00000"] : []);
+    for (const id of ids) {
+      for (const name of names) {
+        assertEquals(
+          Model.controlBackend([id], "48:B4:41:00:00:01", name, false),
+          Model.controlBackend([id], "48:B4:41:00:00:01", name, true),
+          row.name + " " + id,
+        );
+      }
+    }
+  }
+});
+
 Deno.test("either Sony MDR UUID reaches the sony bridge", () => {
   const v1 = ["0000110b-0000-1000-8000-00805f9b34fb", Model.SONY_MDR_V1_UUID];
   assertEquals(Model.controlBackend(v1, ""), "sony");

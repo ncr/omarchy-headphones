@@ -205,10 +205,16 @@ Item {
     Qt.callLater(function () { classicArmed = follower.classicWanted })
   }
 
-  // What this device serves, read once per connection with `bluetoothctl info`.
-  // Empty while it is not connected, or while the probe is still out.
+  // What this device serves, read from BlueZ on every connection, and read
+  // again until BlueZ has finished its SDP search for it (see probeUuids()).
+  // Empty while it is not connected, or while the first probe is still out.
   property var deviceUuids: []
-  readonly property string controlBackend: Model.controlBackend(deviceUuids, bleAddress, reportedName)
+  // False until that list is final. Until then the BLE-address row cannot
+  // take the device: a first pairing lists only what the device broadcast,
+  // and a vendor UUID missing from that is not yet missing from the device.
+  property bool uuidsSettled: false
+  property int uuidProbeAttempts: 0
+  readonly property string controlBackend: Model.controlBackend(deviceUuids, bleAddress, reportedName, uuidsSettled)
   readonly property bool classicBackend: Model.isClassicBackend(controlBackend)
   // Which of its row's services this device serves, for a bridge that takes
   // one (Sony's two MDR generations both read as "sony"). Empty for every row
@@ -421,18 +427,56 @@ Item {
   }
 
   // What this device serves, from its SDP record. Quickshell.Bluetooth exposes
-  // no uuids property, and the list does not change while a device stays
-  // connected, so it is read once per connection with the tool that prints it
-  // rather than watched. One probe at a time, and no need to check whose answer
-  // came back: this follower asks about one address and no other.
+  // no uuids property, so BlueZ is asked over D-Bus. Once per connection is not
+  // enough: BlueZ says Connected as soon as the link is up, and on a first
+  // pairing its SDP search finishes seconds later, so the first answer can be
+  // the handful of UUIDs the device broadcast while it was being discovered.
+  // The probe therefore asks again, a second apart, until ServicesResolved says
+  // the list is final (Model.uuidProbeSettled). One probe at a time, and no
+  // need to check whose answer came back: this follower asks about one device
+  // and no other.
   function probeUuids() {
     if (!connected || address === "") {
-      deviceUuids = []
+      forgetUuids()
       return
     }
     if (uuidProbe.running) return
-    uuidProbe.command = ["/usr/bin/bluetoothctl", "info", address]
+    var command = Model.uuidProbeCommand(device ? device.dbusPath : "")
+    if (command.length === 0) {
+      // Nothing to ask: what a failed probe always meant, a list with nothing
+      // in it, final.
+      uuidsSettled = true
+      return
+    }
+    uuidProbe.command = command
     uuidProbe.running = true
+  }
+
+  function forgetUuids() {
+    uuidRetry.stop()
+    deviceUuids = []
+    uuidsSettled = false
+    uuidProbeAttempts = 0
+  }
+
+  function applyUuidProbe(exitCode, text) {
+    // An answer that arrives after the device left describes a connection
+    // that is over; the disconnect has already cleared the list.
+    if (!connected) return
+    var result = exitCode === 0 ? Model.uuidProbeResult(text) : null
+    if (result === null) {
+      // A probe that failed says nothing about the device. Whatever an earlier
+      // probe of this connection read stands — before the first one that is
+      // an empty list, so no claimed UUID was seen and a Fast Pair BLE address
+      // decides, as it always has.
+      uuidsSettled = true
+      return
+    }
+    uuidProbeAttempts += 1
+    if (JSON.stringify(result.uuids) !== JSON.stringify(deviceUuids))
+      deviceUuids = result.uuids
+    if (Model.uuidProbeSettled(result, uuidProbeAttempts)) uuidsSettled = true
+    else uuidRetry.restart()
   }
 
   // Refresh means "ask the earbuds for a fresh battery reading". The device
@@ -648,7 +692,7 @@ Item {
       ancAnswered = false
       // What the device serves is only known while it is here to be asked, and a
       // list left behind would keep a bridge armed for a device in its case.
-      deviceUuids = []
+      forgetUuids()
     }
     if (connected) probeUuids()
     checkLowBattery()
@@ -838,20 +882,25 @@ Item {
     onTriggered: follower.classicEnabled = true
   }
 
-  // Reads the device's SDP UUIDs, which is how the backend is chosen. Started by
-  // probeUuids() rather than by a `running` binding: this process exits as soon
-  // as it has printed, and a binding that is still true at that moment is an
-  // invitation to run it again for ever.
+  // Reads the device's SDP UUIDs, which is how the backend is chosen, and
+  // whether BlueZ has finished reading them. Started by probeUuids() rather
+  // than by a `running` binding: this process exits as soon as it has printed,
+  // and a binding that is still true at that moment is an invitation to run it
+  // again for ever.
   Process {
     id: uuidProbe
     stdout: StdioCollector { id: uuidProbeOut; waitForEnd: true }
     onExited: function(exitCode, exitStatus) {
-      // A probe that failed says nothing about the device, and an empty list is
-      // exactly that: no Sony or GAIA UUID seen, so a Fast Pair BLE address decides.
-      follower.deviceUuids = exitCode === 0
-        ? Model.uuidsFromBluetoothctl(uuidProbeOut.text)
-        : []
+      follower.applyUuidProbe(exitCode, uuidProbeOut.text)
     }
+  }
+
+  // The next probe while BlueZ is still searching. Stopped on disconnect.
+  Timer {
+    id: uuidRetry
+    interval: Model.UUID_PROBE_INTERVAL_MS
+    repeat: false
+    onTriggered: follower.probeUuids()
   }
 
   // The BLE address rotates. When the Message Stream reports a new one the old
