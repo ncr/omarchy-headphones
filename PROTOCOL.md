@@ -1856,6 +1856,72 @@ sub-mode at byte 36 (transport / outdoor / indoor / custom in OpenSCQ30's A3028
 parser, and writable — that is how `1f` landed there), and the equalizer, which
 lives on a command this bridge does not send.
 
+### Liberty 5 (A3957) — the same protocol, seven bytes at 119
+
+Notes from a **soundcore Liberty 5** (`00:7F:1D:71:D4:C6`, firmware `03.97` on
+both buds, earbuds with a case). Same vendor channel as the Space 2, same
+framing, same commands, same mode byte. Raw session, both probe runs and the
+SDP record: [`docs/captures/soundcore-liberty-5.txt`](docs/captures/soundcore-liberty-5.txt),
+[`soundcore-liberty-5-bluetoothctl.txt`](docs/captures/soundcore-liberty-5-bluetoothctl.txt).
+
+#### A longer state, and a block wider than six
+
+`0cf12d31-fac3-4553-bd80-d6832e7b3957`, model ID `b3957`. On connect, before
+anything is asked, the earbuds send one `01 7f` with a single `00`; nothing
+reads it. `01 01` answers with a **154-byte** state, and `06 01` with
+**seven** bytes, which are exactly the state's bytes 119..125:
+
+```
+<<< 09 ff 00 00 01 06 01 11 00 01 50 00 00 00 00 00 72
+state  ... 44 44 33 | 01 50 00 00 00 00 00 | 33 01 01 ...
+                      ^^^^^^^^^^^^^^^^^^^^ 119..125
+```
+
+The UNKNOWN row reads six bytes at 71 — zeros here, which read as ANC —
+until the `06 01` reply corrects it, and then writes six of the seven back.
+What the earbuds do with a short write was not tried: the Liberty 5 row reads
+at 119 and writes all seven.
+
+What the seven bytes are, from [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30)'s
+A3957 parser, which puts the block at the same offset in the same length of
+state: `[mode, manual level << 4 | adaptive strength, transparency mode,
+noise-cancelling mode, wind bits, adaptive sensitivity, transportation]`. The
+`50` is a manual level of 5. Only the mode byte has been seen to change here;
+the rest are carried through every write unchanged.
+
+Byte 4 is a bit field — suppression in bit 0, "wind detected" in bit 1 — and
+byte 5 is a sensitivity, not an ambient level. The six-byte models keep their
+wind switch and ambient level in those two places and the bridge reports them
+as `voice` and `level`. Here that would draw a dial that moves the adaptive
+sensitivity and a switch that could write a detection flag, so the row says
+`dial: False`: the bridge reports `mode` alone and ignores `level`, `voice`
+and `wind`, sending nothing.
+
+#### A set is answered with an ACK alone
+
+```
+>>> 08 ee 00 00 00 06 81 11 00 00 50 00 00 00 00 00 de    set anc
+<<< 09 ff 00 00 01 06 81 0a 00 9a                       ACK, empty body
+>>> 08 ee 00 00 00 06 01 0a 00 07
+<<< 09 ff 00 00 01 06 01 11 00 00 50 00 00 00 00 00 71    mode changed, the six others intact
+```
+
+No `06 01` arrives on its own after a write, as on the Space One Pro, so the
+row asks again 400 ms after each `set`. The state's byte 119 follows the mode
+too (`01` → `00` → `01` across the two probe runs).
+
+#### What was verified on the hardware
+
+Off, ANC and Ambient were each written from `soundcore-bridge` and read back
+from the device; the bridge printed `ambient`, `anc`, `off`, `ambient` as the
+earbuds reported them, and the session ended in the mode it started in.
+Battery — left, right and case — comes from Fast Pair (`gfps-reader`).
+Not tested: a mode changed on the earbuds themselves (no unprompted `06 01` was
+seen while listening for 90 s with nobody touching them, so whether a gesture
+reaches the row is unknown), the adaptive and transport noise-cancelling
+sub-modes, the manual level, wind suppression, the transparency sub-mode,
+charging state, and whether the listening mode is audibly what was reported.
+
 ## Samsung Galaxy Buds2 — SPPNew
 
 Confirmed on **Samsung Galaxy Buds2** (`84:5F:04:B5:D6:74`, modalias

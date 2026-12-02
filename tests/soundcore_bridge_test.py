@@ -156,5 +156,55 @@ class FourByteBlock(unittest.TestCase):
                                             bytes([0x01]) + self.STATE[36:39]))
 
 
+class SevenByteBlock(unittest.TestCase):
+    """The Liberty 5's block is seven bytes at 119, and its bytes 4 and 5 are
+    wind bits and an adaptive sensitivity, not the switch and the dial. The
+    state is the complete frame body in docs/captures/soundcore-liberty-5.txt,
+    from the raw logger session."""
+
+    UUID = "0cf12d31-fac3-4553-bd80-d6832e7b3957"
+    STATE = bytes.fromhex(
+        "01010808000030332e393730332e39373339353730303746314437314434433630332e32"
+        "3109000078787878787878787878ffffffffffffffffffffff0000000000000000000000"
+        "000000000000000000000000000000000000000000000000000000000000000000000000"
+        "000a66663233ffff4444330150000000000033010100010102005a0000010000ff000000"
+        "01010002ffffff03ffff")
+
+    def test_captured_state_is_154_bytes_with_the_reply_at_119(self):
+        self.assertEqual(len(self.STATE), 154)
+        # docs/captures/soundcore-liberty-5.txt: 06 01 answered 01 50 00 00 00 00 00
+        self.assertEqual(self.STATE[119:126], bytes.fromhex("01500000000000"))
+
+    def test_mode_read_at_119_before_the_reply(self):
+        s = Session(self.UUID)
+        s.receive(inbound((0x01, 0x01), self.STATE))
+        self.assertEqual(s.lines, [{"modes": True, "mode": "ambient",
+                                    "available": ["off", "anc", "ambient"]}])
+        self.assertEqual(s.frames, [bridge_module.make_packet(
+            bridge_module.CMD_SOUND_MODES_NOTIFY)])
+
+    def test_level_and_switch_commands_send_nothing(self):
+        s = Session(self.UUID)
+        s.receive(inbound((0x01, 0x01), self.STATE))
+        s.receive(inbound((0x06, 0x01), self.STATE[119:126]))
+        frames, lines = list(s.frames), list(s.lines)
+        for line in ("level 3", "voice on", "wind on", "wind off"):
+            s.command(line)
+        self.assertEqual(s.frames, frames)
+        self.assertEqual(s.lines, lines)
+        self.assertNotIn("level", s.lines[-1])
+        self.assertNotIn("voice", s.lines[-1])
+
+    def test_mode_write_is_seven_bytes_of_the_devices_own(self):
+        s = Session(self.UUID)
+        s.receive(inbound((0x01, 0x01), self.STATE))
+        s.receive(inbound((0x06, 0x01), self.STATE[119:126]))
+        s.command("set anc")
+        self.assertEqual(s.frames[-1], bridge_module.make_packet(
+            bridge_module.CMD_SOUND_MODES_SET, bytes([0x00]) + self.STATE[120:126]))
+        # Nothing is published until the device says so.
+        self.assertEqual(s.lines[-1]["mode"], "ambient")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,211 @@
+{
+  "model": "soundcore Liberty 5 (A3957)",
+  "owner": "ncr",
+  "bridge": "soundcore-bridge",
+  "notes": "Vendor UUID suffix b3957, captured on hardware 2026-12-02, firmware 03.97 on both buds. A 154-byte state payload with the sound-mode block at 119, seven bytes wide: mode, manual level and adaptive strength in one byte, transparency mode, noise-cancelling mode, wind bits, adaptive sensitivity, transportation. 06 01 is answered with the same seven bytes; a 06 81 write gets an ACK alone, so the bridge asks again. Bytes 4 and 5 are not the wind switch and the ambient level the six-byte models keep there, so the row reports neither and takes no level or wind command. Every device frame below is in the capture.",
+  "session": {
+    "uuid": "0cf12d31-fac3-4553-bd80-d6832e7b3957"
+  },
+  "steps": [
+    {
+      "device": {
+        "cmd": "01 01",
+        "body": "01 01 08 08 00 00 30 33 2e 39 37 30 33 2e 39 37 33 39 35 37 30 30 37 46 31 44 37 31 44 34 43 36 30 33 2e 32 31 09 00 00 78 78 78 78 78 78 78 78 78 78 ff ff ff ff ff ff ff ff ff ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0a 66 66 32 33 ff ff 44 44 33 01 50 00 00 00 00 00 33 01 01 00 01 01 02 00 5a 00 00 01 00 00 ff 00 00 00 01 01 00 02 ff ff ff 03 ff ff"
+      },
+      "note": "the state the device answers the handshake with: Ambient, block at 119"
+    },
+    {
+      "sent": [
+        "08 ee 00 00 00 06 01 0a 00 07"
+      ],
+      "note": "the row asks 06 01, and the reply stands over the offset read"
+    },
+    {
+      "lines": [
+        {
+          "modes": true,
+          "mode": "ambient",
+          "available": [
+            "off",
+            "anc",
+            "ambient"
+          ]
+        }
+      ],
+      "note": "no level and no voice: bytes 4 and 5 mean something else on this model"
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "01 50 00 00 00 00 00"
+      },
+      "note": "the seven bytes the device answers with, the same ones seen at 119"
+    },
+    {
+      "line_count": 1,
+      "note": "same state, no repeat"
+    },
+    {
+      "command": "set anc"
+    },
+    {
+      "device": {
+        "cmd": "06 81"
+      },
+      "note": "a set is followed by an ACK only"
+    },
+    {
+      "line_count": 1,
+      "note": "nothing published until the device says so"
+    },
+    {
+      "timers": [
+        400
+      ],
+      "note": "the bridge asks again 400 ms later"
+    },
+    {
+      "fire": true
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "00 50 00 00 00 00 00"
+      }
+    },
+    {
+      "sent": [
+        "08 ee 00 00 00 06 01 0a 00 07",
+        "08 ee 00 00 00 06 81 11 00 00 50 00 00 00 00 00 de",
+        "08 ee 00 00 00 06 01 0a 00 07"
+      ],
+      "note": "the write is seven bytes wide: the device's own parameters, with the mode replaced"
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "anc",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ]
+      }
+    },
+    {
+      "command": "level 3"
+    },
+    {
+      "command": "wind on"
+    },
+    {
+      "sent": [
+        "08 ee 00 00 00 06 01 0a 00 07",
+        "08 ee 00 00 00 06 81 11 00 00 50 00 00 00 00 00 de",
+        "08 ee 00 00 00 06 01 0a 00 07"
+      ],
+      "note": "no dial on this row: the level and wind commands send nothing"
+    },
+    {
+      "command": "set off"
+    },
+    {
+      "device": {
+        "cmd": "06 81"
+      }
+    },
+    {
+      "fire": true
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "02 50 00 00 00 00 00"
+      }
+    },
+    {
+      "sent_last": "08 ee 00 00 00 06 01 0a 00 07"
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "off",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ]
+      }
+    },
+    {
+      "command": "set ambient"
+    },
+    {
+      "device": {
+        "cmd": "06 81"
+      }
+    },
+    {
+      "fire": true
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "01 50 00 00 00 00 00"
+      }
+    },
+    {
+      "sent": [
+        "08 ee 00 00 00 06 01 0a 00 07",
+        "08 ee 00 00 00 06 81 11 00 00 50 00 00 00 00 00 de",
+        "08 ee 00 00 00 06 01 0a 00 07",
+        "08 ee 00 00 00 06 81 11 00 02 50 00 00 00 00 00 e0",
+        "08 ee 00 00 00 06 01 0a 00 07",
+        "08 ee 00 00 00 06 81 11 00 01 50 00 00 00 00 00 df",
+        "08 ee 00 00 00 06 01 0a 00 07"
+      ]
+    },
+    {
+      "lines": [
+        {
+          "modes": true,
+          "mode": "ambient",
+          "available": [
+            "off",
+            "anc",
+            "ambient"
+          ]
+        },
+        {
+          "modes": true,
+          "mode": "anc",
+          "available": [
+            "off",
+            "anc",
+            "ambient"
+          ]
+        },
+        {
+          "modes": true,
+          "mode": "off",
+          "available": [
+            "off",
+            "anc",
+            "ambient"
+          ]
+        },
+        {
+          "modes": true,
+          "mode": "ambient",
+          "available": [
+            "off",
+            "anc",
+            "ambient"
+          ]
+        }
+      ],
+      "note": "the four lines the panel saw, as soundcore-bridge printed them live on the owner's headphones"
+    }
+  ],
+  "capture": "docs/captures/soundcore-liberty-5.txt"
+}

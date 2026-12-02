@@ -1084,6 +1084,23 @@ Deno.test('captured Life Q30 record selects the soundcore bridge', async () => {
                ['88:0E:85:5F:64:B4']);
 });
 
+// The Liberty 5's record carries plain SPP, which the TOZO and Huawei rows
+// claim by name, and a Fast Pair address arrives as well: neither may take it.
+Deno.test('captured Liberty 5 record selects the soundcore bridge', async () => {
+  const record = await Deno.readTextFile(
+    new URL('../docs/captures/soundcore-liberty-5-bluetoothctl.txt', import.meta.url));
+  const ids = Model.uuidsFromBluetoothctl(record);
+  assertEquals(ids.length, 16, 'complete captured UUID list');
+  assertEquals(ids.includes('0cf12d31-fac3-4553-bd80-d6832e7b3957'), true);
+  assertEquals(Model.controlBackend(ids, ''), 'soundcore');
+  assertEquals(Model.controlBackend(ids, '', 'soundcore Liberty 5'), 'soundcore');
+  assertEquals(Model.controlBackend(ids, '48:B4:41:00:00:01', 'soundcore Liberty 5'), 'soundcore');
+  assertEquals(Model.controlBackend([...ids].reverse(), ''), 'soundcore');
+  assertEquals(Model.controlBackend(ids.map(id => id.toUpperCase()), ''), 'soundcore');
+  assertEquals(Model.bridgeArgs('soundcore', { address: '00:7F:1D:71:D4:C6' }),
+               ['00:7F:1D:71:D4:C6']);
+});
+
 Deno.test('captured QCY H3 record selects no control backend', async () => {
   const record = await Deno.readTextFile(
     new URL('../docs/captures/qcy-h3-bluetoothctl.txt', import.meta.url));

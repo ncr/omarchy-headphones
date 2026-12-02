@@ -25,6 +25,12 @@ class ModeWriteBody(unittest.TestCase):
         body = probe.mode_write_body("ambient", bytes.fromhex("0051000000000000"), None)
         self.assertEqual(body, bytes.fromhex("015100000000"))
 
+    def test_liberty_5_reply_goes_back_seven_bytes_wide(self):
+        # docs/captures/soundcore-liberty-5.txt: 06 01 answered 01 50 00 00 00 00 00
+        self.assertEqual(probe.WRITE_WIDTH["b3957"], 7)
+        body = probe.mode_write_body("anc", bytes.fromhex("01500000000000"), None, 7)
+        self.assertEqual(body, bytes.fromhex("00500000000000"))
+
     def test_reply_stands_over_the_state(self):
         # The Space One Pro's reply, as in its pin; the state bytes are the
         # Space 2's, standing in for a read at the wrong offset.

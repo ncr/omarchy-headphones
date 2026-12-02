@@ -74,6 +74,10 @@ CMD_SOUND_MODES_SET = (0x06, 0x81)
 #            that follows and post them back as parameters on the next write
 #   query    ask 06 01 for those bytes after the state, and again after
 #            each write; its reply stands over whatever the offset produced
+#   dial     False where bytes 4 and 5 of the block are not the wind switch
+#            and the ambient level, so the row reports neither and takes no
+#            `level`, `voice` or `wind` command. A row that does not say keeps
+#            the six-byte reading: both, whenever the block is six bytes wide
 MODELS = {
     # Space 2 — Sovego, PR #3. Never asked 06 01: it emits one unprompted
     # after a mode change, but whether it answers a request is untested.
@@ -89,6 +93,14 @@ MODELS = {
     # ambient level and no wind-noise switch, so the row reports neither and
     # the panel draws no dial.
     "b302a": {"name": "Life Q30", "offset": 35, "width": 4, "query": True},
+    # Liberty 5 (A3957) — ncr, verified on hardware 2026-12-02. A 154-byte
+    # state with the block at 119, seven bytes wide: [mode, manual level and
+    # adaptive strength packed in one byte, transparency mode, noise-cancelling
+    # mode, wind bits, adaptive sensitivity, transportation]. 06 01 is answered
+    # with the same seven. Byte 4 carries a "wind detected" bit beside the
+    # switch and byte 5 is no ambient level, so the row reports neither.
+    "b3957": {"name": "Liberty 5", "offset": 119, "width": 7, "query": True,
+              "dial": False},
 }
 # A model nobody has held is read at the Space 2's offset and then asked, so
 # a block that sits elsewhere is corrected by the reply before anyone clicks.
@@ -388,6 +400,10 @@ class Bridge:
                     self.sound_mode_params[0] = mode_byte
                 self.on_mode_byte(mode_byte)
 
+    def has_dial(self):
+        """Whether bytes 4 and 5 are the wind switch and the ambient level."""
+        return len(self.sound_mode_params) >= 6 and self.model.get("dial", True)
+
     def on_mode_byte(self, mode_byte):
         first = not self.mode_seen
         self.mode_seen = True
@@ -397,9 +413,10 @@ class Bridge:
             "mode": self.mode,
             "available": AVAILABLE,
         }
-        # A four-byte block has neither, and the shell draws the dial and the
-        # switch on their presence: saying nothing is what hides them.
-        if len(self.sound_mode_params) >= 6:
+        # A four-byte block has neither, nor does a row that says `dial`
+        # False, and the shell draws the dial and the switch on their
+        # presence: saying nothing is what hides them.
+        if self.has_dial():
             line["level"] = int(self.sound_mode_params[5])
             line["voice"] = bool(self.sound_mode_params[4])
         if first or line != self.last_line:
@@ -434,7 +451,7 @@ class Bridge:
                 self.write(make_packet(CMD_SOUND_MODES_SET, bytes(body)))
                 self.confirm()
         elif parts[0] == "level" and len(parts) > 1:
-            if len(self.sound_mode_params) < 6:
+            if not self.has_dial():
                 return
             try:
                 val = max(1, min(5, int(round(float(parts[1])))))
@@ -447,7 +464,7 @@ class Bridge:
             except (ValueError, TypeError):
                 pass
         elif parts[0] in ("voice", "wind") and len(parts) > 1:
-            if len(self.sound_mode_params) < 6:
+            if not self.has_dial():
                 return
             on = parts[1].lower() in ("1", "on", "true", "yes")
             body = list(self.sound_mode_params)
