@@ -1927,6 +1927,62 @@ Not tested: the adaptive and transport noise-cancelling
 sub-modes, the manual level, wind suppression, the transparency sub-mode,
 charging state, and whether the listening mode is audibly what was reported.
 
+### Liberty 4 Pro (A3954) — five bytes at 125
+
+Notes from a **soundcore Liberty 4 Pro** (`7C:E9:13:10:E0:FE`, firmware `04.29`
+on both buds and `01.56` on the case). Same vendor channel, framing and
+commands as the Space 2. Raw session: [`docs/captures/soundcore-liberty-4-pro.txt`](docs/captures/soundcore-liberty-4-pro.txt).
+
+`0cf12d31-fac3-4553-bd80-d6832e7b3954`, model ID `b3954`. `01 01` answers with
+a **165-byte** state, and the sound-mode block sits at **125**, **five** bytes
+wide:
+
+```
+state  ... 44 44 33 | 01 01 00 00 ff | 01 ff 00 00 00 ...
+                      ^^^^^^^^^^^^^^^ 125..129
+>>> 08 ee 00 00 00 06 01 0a 00 07
+<<< 09 ff 00 00 01 06 01 0f 00 01 01 00 00 ff 20
+```
+
+`06 01` is answered with the same five bytes. The order, from
+[OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30)'s A3954 parser and the
+Soundcore app's `A3954CmdService.M0`, is `[mode, noise slider, automatic
+pressure update, wind bits, 0xff]`. Only the mode byte was seen to change; the
+rest are carried through every write. Byte 4 is a constant and there is no
+byte 5, so the row says `dial: False`: the bridge reports `mode` alone and
+ignores `level`, `voice` and `wind`, sending nothing.
+
+The state's wind byte is not the switch alone. One session began with
+`01 01 00 67 ff` at 125 (suppression, detected and status bits together) while
+`06 01` answered `01 01 00 00 ff`, and writing the state's `67` back left the
+mode unchanged. The reply's byte is what the earbuds accept, and the reply
+stands over the state, as for every other row.
+
+#### A set is answered with an ACK alone
+
+```
+>>> 08 ee 00 00 00 06 81 0f 00 00 01 00 00 ff 8c    set anc
+<<< 09 ff 00 00 01 06 81 0a 00 9a                   ACK, empty body
+>>> 08 ee 00 00 00 06 01 0a 00 07
+<<< 09 ff 00 00 01 06 01 0f 00 00 0b 00 00 ff 29    mode changed, the four others intact
+```
+
+No `06 01` arrives on its own after a write, so the row asks again 400 ms
+after each `set`.
+
+#### What was verified on the hardware
+
+Off, ANC and Ambient were each written from `soundcore-bridge` and read back
+from the device; the bridge printed `ambient`, `anc`, `off`, `ambient` as the
+earbuds reported them, and the session ended in the mode it started in. The
+probe's four `set` runs are the capture above. One earlier run, about two
+seconds after the previous change, was acknowledged and ignored; the same
+write succeeded when repeated with a longer gap, so the live test spaces its
+commands. Battery — left, right and case — comes from Fast Pair
+(`gfps-reader`). Not tested: the noise slider's effect, automatic pressure
+update, wind suppression, the case's own controls, charging state, and whether
+the listening mode is audibly what was reported.
+
 ## Samsung Galaxy Buds2 — SPPNew
 
 Confirmed on **Samsung Galaxy Buds2** (`84:5F:04:B5:D6:74`, modalias

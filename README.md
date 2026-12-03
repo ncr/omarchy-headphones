@@ -170,11 +170,11 @@ Headphones not on the list? [Add yours](#add-your-own-headphones).
 <table>
 <tr>
 <td width="50%"><img src="docs/gallery/soundcore-liberty-5.png" alt="soundcore Liberty 5: left, right and case, Off / ANC / Ambient" width="100%"></td>
-<td width="50%"></td>
+<td width="50%"><img src="docs/gallery/soundcore-liberty-4-pro.png" alt="soundcore Liberty 4 Pro: left, right and case, Off / ANC / Ambient" width="100%"></td>
 </tr>
 <tr>
 <td align="center">soundcore Liberty 5 — <a href="https://github.com/ncr">@ncr</a></td>
-<td align="center"></td>
+<td align="center">soundcore Liberty 4 Pro — <a href="https://github.com/slimizwastaken">@slimizwastaken</a></td>
 </tr>
 </table>
 
@@ -238,6 +238,7 @@ same idea, built for Apple's own protocol, and the plugin this one is modelled o
 | soundcore Space One Pro (A3062, over-ear) | <img src="docs/icons/yes.svg" width="14" alt="yes"> one figure | <img src="docs/icons/yes.svg" width="14" alt="yes"> Off · ANC · Ambient (level, wind noise reduction) | [@sasiruLK](https://github.com/sasiruLK) |
 | soundcore Life Q30 (A3028, over-ear) | <img src="docs/icons/yes.svg" width="14" alt="yes"> one figure (Fast Pair) | <img src="docs/icons/yes.svg" width="14" alt="yes"> Off · ANC · Ambient | [@kevinbsr](https://github.com/kevinbsr) |
 | soundcore Liberty 5 (A3957, earbuds) | <img src="docs/icons/yes.svg" width="14" alt="yes"> left, right, case (Fast Pair) | <img src="docs/icons/yes.svg" width="14" alt="yes"> Off · ANC · Ambient | [@ncr](https://github.com/ncr) |
+| soundcore Liberty 4 Pro (A3954, earbuds) | <img src="docs/icons/yes.svg" width="14" alt="yes"> left, right, case (Fast Pair) | <img src="docs/icons/yes.svg" width="14" alt="yes"> Off · ANC · Ambient | [@slimizwastaken](https://github.com/slimizwastaken) |
 | Sony WH-CH520             | <img src="docs/icons/yes.svg" width="14" alt="yes"> one figure (BlueZ) | <img src="docs/icons/no.svg" width="14" alt="no"> none — Sony lists no ANC/Ambient on this model, confirmed on hardware | [@enobale](https://github.com/enobale) |
 | TOZO NC9 Pro (earbuds) | <img src="docs/icons/yes.svg" width="14" alt="yes"> left, right, case | <img src="docs/icons/yes.svg" width="14" alt="yes"> Normal · ANC · Transparency · Reduce Wind Noise · Leisure · Adaptive | [@seth-reee](https://github.com/seth-reee) |
 | HUAWEI FreeBuds SE 2 (earbuds) | <img src="docs/icons/yes.svg" width="14" alt="yes"> left, right, case | <img src="docs/icons/no.svg" width="14" alt="no"> none — the model has no noise control | [@defkode](https://github.com/defkode) |

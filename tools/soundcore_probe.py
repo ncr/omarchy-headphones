@@ -36,13 +36,16 @@ CMD_STATE_UPDATE = (0x01, 0x01)
 CMD_SOUND_MODES_NOTIFY = (0x06, 0x01)
 CMD_SOUND_MODES_SET = (0x06, 0x81)
 
-# The one model whose block is known to sit at offset 71 of the state.
-SPACE_2_SUFFIX = "d1402"
+# Models whose state carries the sound-mode block at a known offset, by vendor
+# UUID suffix. The Space 2 never answers 06 01, so its block is read from the
+# state; the Liberty 4 Pro's sits at 125 and its reply is the cleaner copy.
+STATE_BLOCK_OFFSET = {"d1402": 71, "b3954": 125}
 
 # Models seen to take a write wider than six bytes, by vendor UUID suffix: the
-# Liberty 5 (A3957) answers 06 01 with seven and is written seven. Any other
-# reply goes back at most six wide, as before.
-WRITE_WIDTH = {"b3957": 7}
+# Liberty 5 (A3957) answers 06 01 with seven and is written seven, and the
+# Liberty 4 Pro (A3954) with five and is written five. Any other reply goes
+# back at most six wide, as before.
+WRITE_WIDTH = {"b3957": 7, "b3954": 5}
 
 SET_BYTE = {"anc": 0x00, "ambient": 0x01, "off": 0x02}
 MODE_NAME = {0x00: "anc", 0x01: "ambient", 0x02: "off"}
@@ -65,11 +68,11 @@ def make_packet(cmd: tuple[int, int], body: bytes = b"") -> bytes:
 def mode_write_body(wanted, reply, state_block, width=6):
     """The body of a 06 81 write, or None when the device showed no block.
 
-    `reply` is the body of the device's 06 01 answer, `state_block` the six
-    bytes at offset 71 of the state, passed only for the Space 2. At most
-    `width` bytes go out — six, which is what soundcore-bridge writes, unless
-    WRITE_WIDTH names the model; a shorter reply is written back as short as
-    it came.
+    `reply` is the body of the device's 06 01 answer, `state_block` the bytes
+    at the model's known offset in the state, passed for the Space 2 and the
+    Liberty 4 Pro. At most `width` bytes go out — six, which is what
+    soundcore-bridge writes, unless WRITE_WIDTH names the model; a shorter
+    block is written back as short as it came.
     """
     block = reply if reply else state_block
     if not block:
@@ -95,9 +98,9 @@ def find_device_path_and_uuid(bus, address):
 class Link:
     width = 6
 
-    def __init__(self, fd, plan, trust_offset_71=False, width=6):
+    def __init__(self, fd, plan, state_block_offset=None, width=6):
         self.fd = fd
-        self.trust_offset_71 = trust_offset_71
+        self.state_block_offset = state_block_offset
         self.width = width
         self.buffer = bytearray()
         self.state_block = None
@@ -152,21 +155,31 @@ class Link:
 
             body = packet[9:-1]
             if cmd == CMD_STATE_UPDATE:
-                if len(body) >= 77:
-                    self.state_block = bytes(body[71:77])
+                at = self.state_block_offset
+                width = self.width if at is not None else 6
+                if at is not None and len(body) >= at + width:
+                    self.state_block = bytes(body[at:at + width])
+                    mode_name = MODE_NAME.get(body[at], "unknown(%d)" % body[at])
+                    print("%s <<< STATE: mode=%s params=%s" % (stamp(), mode_name, self.state_block.hex()), flush=True)
+                    # The whole payload too: the block's offset is the model's,
+                    # and a state nobody has mapped keeps its block somewhere
+                    # else (the Liberty 5's sits at 119).
+                    print("%s     state (%d bytes) %s" % (stamp(), len(body), body.hex()), flush=True)
+                elif at is None and len(body) >= 77:
+                    # No known offset: show the Space 2's six bytes as a hint,
+                    # but never write them back — they are not this model's.
                     mode_name = MODE_NAME.get(body[71], "unknown(%d)" % body[71])
-                    print("%s <<< STATE: mode=%s params=%s" % (stamp(), mode_name, bytes(body[71:77]).hex()), flush=True)
-                    # The whole payload too: offset 71 is only the Space 2's,
-                    # and a longer state keeps its block somewhere else (the
-                    # Liberty 5's sits at 119).
+                    print("%s <<< STATE: mode=%s params=%s (offset 71, unconfirmed)"
+                          % (stamp(), mode_name, bytes(body[71:77]).hex()), flush=True)
                     print("%s     state (%d bytes) %s" % (stamp(), len(body), body.hex()), flush=True)
                 else:
                     # Short for the offset this tool reads, not short of
                     # meaning: a model whose block sits earlier answers here,
                     # and hiding its payload hides the only evidence of where
                     # the block is. The Life Q30's state is 70 bytes.
-                    print("%s <<< STATE (%d bytes, shorter than offset 71) %s"
-                          % (stamp(), len(body), body.hex()), flush=True)
+                    print("%s <<< STATE (%d bytes, shorter than offset %s) %s"
+                          % (stamp(), len(body), at if at is not None else 71,
+                             body.hex()), flush=True)
             elif cmd == CMD_SOUND_MODES_NOTIFY:
                 if body:
                     self.reply = bytes(body)
@@ -182,8 +195,7 @@ class Link:
         """One step of the plan. A set is built here, not ahead of time: what
         it writes depends on what the device has said by now."""
         if name.startswith("set-"):
-            body = mode_write_body(data, self.reply,
-                                   self.state_block if self.trust_offset_71 else None,
+            body = mode_write_body(data, self.reply, self.state_block,
                                    self.width)
             if body is None:
                 print("%s !! %s not sent: the device showed no sound-mode bytes to "
@@ -250,9 +262,10 @@ def main():
                              out_signature="")
         def NewConnection(self, _path, fd, _properties):
             print("%s == connected" % stamp(), flush=True)
+            suffix = target_uuid[len(SOUNDCORE_UUID_PREFIX):]
             link["l"] = Link(fd.take(), plan,
-                             trust_offset_71=target_uuid.endswith(SPACE_2_SUFFIX),
-                             width=WRITE_WIDTH.get(target_uuid[len(SOUNDCORE_UUID_PREFIX):], 6))
+                             state_block_offset=STATE_BLOCK_OFFSET.get(suffix),
+                             width=WRITE_WIDTH.get(suffix, 6))
 
         @dbus.service.method("org.bluez.Profile1", in_signature="o", out_signature="")
         def RequestDisconnection(self, _path):

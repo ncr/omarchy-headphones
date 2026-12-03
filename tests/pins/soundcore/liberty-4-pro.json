@@ -1,0 +1,224 @@
+{
+  "model": "soundcore Liberty 4 Pro (A3954)",
+  "owner": "slimizwastaken",
+  "bridge": "soundcore-bridge",
+  "notes": "Vendor UUID suffix b3954, captured on hardware 2026-12-03, firmware 04.29 on both buds and 01.56 on the case. A 165-byte state payload with the sound-mode block at 125, five bytes wide: mode, noise slider, automatic pressure update, wind bits, 0xff. 06 01 is answered with the same five bytes; a 06 81 write gets an ACK alone, so the bridge asks again. Byte 4 is a constant and there is no byte 5, so the row reports neither the wind switch nor an ambient level. Every device frame below is in the capture.",
+  "session": {
+    "uuid": "0cf12d31-fac3-4553-bd80-d6832e7b3954"
+  },
+  "steps": [
+    {
+      "device": {
+        "cmd": "01 01",
+        "body": "01 01 51 52 00 00 30 34 2e 32 39 30 34 2e 32 39 33 39 35 34 46 45 45 30 31 30 31 33 45 39 37 43 30 31 2e 35 36 03 90 bf d9 78 a8 07 00 00 78 78 78 78 78 78 78 78 78 3c ff ff ff ff ff ff ff ff ff ff 00 01 94 94 8a 8a 79 6e 67 64 3c 3c 94 94 8a 8a 79 6e 67 64 3c 3c 6a be b4 a0 00 94 94 8a 8a 79 6e 67 64 3c 3c 94 94 8a 8a 79 6e 67 64 3c 3c 00 00 0a 66 66 32 33 ff ff 44 44 33 01 01 00 00 ff 01 ff 00 00 00 01 55 01 36 01 01 01 01 01 02 00 5a 00 00 01 00 00 00 00 36 00 00 01 00 00 ff 00 00 11 11"
+      },
+      "note": "the state the device answers the handshake with: Ambient, block at 125"
+    },
+    {
+      "sent": [
+        "08 ee 00 00 00 06 01 0a 00 07"
+      ],
+      "note": "the row asks 06 01, and the reply stands over the offset read"
+    },
+    {
+      "lines": [
+        {
+          "modes": true,
+          "mode": "ambient",
+          "available": [
+            "off",
+            "anc",
+            "ambient"
+          ]
+        }
+      ],
+      "note": "no level and no voice: bytes 4 and 5 mean something else on this model"
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "01 01 00 00 ff"
+      }
+    },
+    {
+      "command": "set anc"
+    },
+    {
+      "sent_last": "08 ee 00 00 00 06 81 0f 00 00 01 00 00 ff 8c",
+      "note": "the write is five bytes wide: the device's own parameters, with the mode replaced"
+    },
+    {
+      "device": {
+        "cmd": "06 81"
+      }
+    },
+    {
+      "fire": true
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "00 0b 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "anc",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ]
+      }
+    },
+    {
+      "command": "set ambient"
+    },
+    {
+      "device": {
+        "cmd": "06 81"
+      }
+    },
+    {
+      "fire": true
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "01 01 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ]
+      }
+    },
+    {
+      "command": "set off"
+    },
+    {
+      "device": {
+        "cmd": "06 81"
+      }
+    },
+    {
+      "fire": true
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "02 01 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "off",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ]
+      }
+    },
+    {
+      "command": "set ambient"
+    },
+    {
+      "device": {
+        "cmd": "06 81"
+      }
+    },
+    {
+      "fire": true
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "01 01 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ]
+      }
+    },
+    {
+      "sent": [
+        "08 ee 00 00 00 06 01 0a 00 07",
+        "08 ee 00 00 00 06 81 0f 00 00 01 00 00 ff 8c",
+        "08 ee 00 00 00 06 01 0a 00 07",
+        "08 ee 00 00 00 06 81 0f 00 01 0b 00 00 ff 97",
+        "08 ee 00 00 00 06 01 0a 00 07",
+        "08 ee 00 00 00 06 81 0f 00 02 01 00 00 ff 8e",
+        "08 ee 00 00 00 06 01 0a 00 07",
+        "08 ee 00 00 00 06 81 0f 00 01 01 00 00 ff 8d",
+        "08 ee 00 00 00 06 01 0a 00 07"
+      ]
+    },
+    {
+      "lines": [
+        {
+          "modes": true,
+          "mode": "ambient",
+          "available": [
+            "off",
+            "anc",
+            "ambient"
+          ]
+        },
+        {
+          "modes": true,
+          "mode": "anc",
+          "available": [
+            "off",
+            "anc",
+            "ambient"
+          ]
+        },
+        {
+          "modes": true,
+          "mode": "ambient",
+          "available": [
+            "off",
+            "anc",
+            "ambient"
+          ]
+        },
+        {
+          "modes": true,
+          "mode": "off",
+          "available": [
+            "off",
+            "anc",
+            "ambient"
+          ]
+        },
+        {
+          "modes": true,
+          "mode": "ambient",
+          "available": [
+            "off",
+            "anc",
+            "ambient"
+          ]
+        }
+      ],
+      "note": "the five lines the panel saw, as soundcore-bridge printed them live on the owner's headphones"
+    }
+  ],
+  "capture": "docs/captures/soundcore-liberty-4-pro.txt"
+}

@@ -101,6 +101,17 @@ MODELS = {
     # switch and byte 5 is no ambient level, so the row reports neither.
     "b3957": {"name": "Liberty 5", "offset": 119, "width": 7, "query": True,
               "dial": False},
+    # Liberty 4 Pro (A3954) — slimizwastaken, verified on hardware 2026-12-03.
+    # A 165-byte state with the block at 125, five bytes wide: [mode, noise
+    # slider, automatic pressure update, wind bits, 0xff]. 06 01 is answered
+    # with the same five, and its wind byte carries the suppression switch
+    # alone: the state's 0x67 (switch, detected and status bits) is answered
+    # 00, and writing 0x67 back was seen to leave the mode unchanged.
+    # So the reply stands over the state, as it does for every other row.
+    # Byte 4 is a constant and there is no byte 5, so the row reports neither
+    # an ambient level nor a wind switch.
+    "b3954": {"name": "Liberty 4 Pro", "offset": 125, "width": 5, "query": True,
+              "dial": False},
 }
 # A model nobody has held is read at the Space 2's offset and then asked, so
 # a block that sits elsewhere is corrected by the reply before anyone clicks.

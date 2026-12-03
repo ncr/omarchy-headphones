@@ -206,5 +206,58 @@ class SevenByteBlock(unittest.TestCase):
         self.assertEqual(s.lines[-1]["mode"], "ambient")
 
 
+class Liberty4Pro(unittest.TestCase):
+    """The A3954 row: five bytes at 125, and the six-byte offset is a decoy.
+
+    The real state is in tests/pins/soundcore/liberty-4-pro.json; these are
+    the faults and unsolicited changes around it. The decoy at 71 is the
+    Space 2's offset, the one UNKNOWN reads, and it says "off" here so a row
+    that forgot its own offset would publish the wrong mode.
+    """
+
+    UUID = "0cf12d31-fac3-4553-bd80-d6832e7b3954"
+    DECOY = [0x02, 0x50, 0x01, 0x01, 0x00, 0x05]
+    BLOCK = [0x01, 0x01, 0x00, 0x00, 0xFF]
+
+    def state(self):
+        body = bytearray(state_payload(165, 71, self.DECOY))
+        body[125:130] = bytes(self.BLOCK)
+        return bytes(body)
+
+    def test_block_comes_from_125_not_the_decoy_at_71(self):
+        s = Session(self.UUID)
+        s.receive(inbound((0x01, 0x01), self.state()))
+        self.assertEqual(s.lines[-1]["mode"], "ambient")
+        self.assertEqual(s.frames, [bridge_module.make_packet(
+            bridge_module.CMD_SOUND_MODES_NOTIFY)])
+
+    def test_unsolicited_reply_changes_the_mode(self):
+        s = Session(self.UUID)
+        s.receive(inbound((0x01, 0x01), self.state()))
+        frames = list(s.frames)
+        s.receive(inbound((0x06, 0x01), bytes.fromhex("000b0000ff")))
+        self.assertEqual(s.lines[-1]["mode"], "anc")
+        self.assertEqual(s.frames, frames)
+
+    def test_partial_reply_keeps_the_state_bytes(self):
+        s = Session(self.UUID)
+        s.receive(inbound((0x01, 0x01), self.state()))
+        s.receive(inbound((0x06, 0x01), bytes.fromhex("000b")))
+        self.assertEqual(s.lines[-1]["mode"], "anc")
+        s.command("set ambient")
+        self.assertEqual(s.frames[-1], bridge_module.make_packet(
+            bridge_module.CMD_SOUND_MODES_SET,
+            bytes([0x01, 0x01, 0x00, 0x00, 0xFF])))
+
+    def test_damaged_reply_is_ignored(self):
+        s = Session(self.UUID)
+        s.receive(inbound((0x01, 0x01), self.state()))
+        frame = bytearray(inbound((0x06, 0x01), bytes.fromhex("000b0000ff")))
+        frame[-1] ^= 0xFF
+        s.receive(bytes(frame))
+        self.assertEqual(s.lines[-1]["mode"], "ambient")
+        self.assertIsNone(s.bridge.exit_code)
+
+
 if __name__ == "__main__":
     unittest.main()

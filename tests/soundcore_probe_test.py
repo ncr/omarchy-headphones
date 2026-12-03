@@ -31,6 +31,16 @@ class ModeWriteBody(unittest.TestCase):
         body = probe.mode_write_body("anc", bytes.fromhex("01500000000000"), None, 7)
         self.assertEqual(body, bytes.fromhex("00500000000000"))
 
+    def test_liberty_4_pro_reply_goes_back_five_bytes_wide(self):
+        # docs/captures/soundcore-liberty-4-pro.txt: 06 01 answered
+        # 01 01 00 00 ff while the state at 125 held 01 01 00 67 ff. The
+        # reply's wind byte is the suppression switch alone (00 here); writing
+        # the state's 0x67 back was seen to leave the change unapplied.
+        self.assertEqual(probe.WRITE_WIDTH["b3954"], 5)
+        body = probe.mode_write_body("anc", bytes.fromhex("01010000ff"),
+                                     bytes.fromhex("01010067ff"), 5)
+        self.assertEqual(body, bytes.fromhex("00010000ff"))
+
     def test_reply_stands_over_the_state(self):
         # The Space One Pro's reply, as in its pin; the state bytes are the
         # Space 2's, standing in for a read at the wrong offset.
@@ -50,8 +60,11 @@ class ModeWriteBody(unittest.TestCase):
 class SetStep(unittest.TestCase):
     def link(self, trust):
         link = probe.Link.__new__(probe.Link)
-        link.fd, link.trust_offset_71 = 7, trust
-        link.state_block, link.reply = bytes.fromhex("313131313131"), None
+        link.fd = 7
+        link.state_block_offset = 71 if trust else None
+        link.width = 6
+        link.state_block = (bytes.fromhex("313131313131") if trust else None)
+        link.reply = None
         link.sent = []
         link.send = lambda name, data: link.sent.append((name, data))
         return link
