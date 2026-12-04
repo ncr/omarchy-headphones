@@ -1277,8 +1277,9 @@ Panel {
       // and that canvas rounds to a different pixel than the bar's open-panel
       // mark, which is centred on the slot with Math.round. One pixel of
       // disagreement is visible, so the mark is positioned by the same rule.
+      // No textFormat here: BarIconButton has none, and its glyph (OpticalGlyph)
+      // already draws as plain text in 4.5 and quattro.
       text: slot.written ? Model.barText(slot.level, true) : ""
-      textFormat: Text.PlainText
       hasVisualContent: true
       foreground: slot.tint
       slotSize: Style.bar.iconSlot * (slot.written && slot.level >= 0 ? 2 : 1)
