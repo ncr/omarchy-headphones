@@ -1913,8 +1913,8 @@ too (`01` → `00` → `01` across the two probe runs).
 #### What was verified on the hardware
 
 Off, ANC and Ambient were each written from `soundcore-bridge` and read back
-from the device; the bridge printed `ambient`, `anc`, `off`, `ambient` as the
-earbuds reported them, and the session ended in the mode it started in.
+from the device; `set anc`, `set ambient`, `set off`, `set ambient` printed
+`ambient`, `anc`, `ambient`, `off`, `ambient` as the earbuds reported them, and the session ended in the mode it started in.
 Battery — left, right and case — comes from Fast Pair (`gfps-reader`).
 A mode changed on the earbuds reaches the row: with the plugin's own bridge
 holding the channel, the owner cycled the mode by touch and `modeFor` followed
@@ -1955,8 +1955,10 @@ ignores `level`, `voice` and `wind`, sending nothing.
 The state's wind byte is not the switch alone. One session began with
 `01 01 00 67 ff` at 125 (suppression, detected and status bits together) while
 `06 01` answered `01 01 00 00 ff`, and writing the state's `67` back left the
-mode unchanged. The reply's byte is what the earbuds accept, and the reply
-stands over the state, as for every other row.
+mode unchanged. That session is not in the capture, which shows `00` there
+throughout; it is the owner's account, kept because it is why the reply's
+byte, not the state's, is what goes back. The reply stands over the state, as
+for every other row.
 
 #### A set is answered with an ACK alone
 
@@ -1973,12 +1975,12 @@ after each `set`.
 #### What was verified on the hardware
 
 Off, ANC and Ambient were each written from `soundcore-bridge` and read back
-from the device; the bridge printed `ambient`, `anc`, `off`, `ambient` as the
-earbuds reported them, and the session ended in the mode it started in. The
+from the device; `set anc`, `set ambient`, `set off`, `set ambient` printed
+`ambient`, `anc`, `ambient`, `off`, `ambient` as the earbuds reported them, and the session ended in the mode it started in. The
 probe's four `set` runs are the capture above. One earlier run, about two
 seconds after the previous change, was acknowledged and ignored; the same
 write succeeded when repeated with a longer gap, so the live test spaces its
-commands. Battery — left, right and case — comes from Fast Pair
+commands. That run is the owner's account, not in the capture. Battery — left, right and case — comes from Fast Pair
 (`gfps-reader`). Not tested: the noise slider's effect, automatic pressure
 update, wind suppression, the case's own controls, charging state, and whether
 the listening mode is audibly what was reported.
