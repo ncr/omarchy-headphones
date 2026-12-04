@@ -839,6 +839,7 @@ Panel {
               Text {
                 id: ambientValue
                 text: String(Math.round(ambientSlider.liveValue))
+                textFormat: Text.PlainText
                 color: root.dim
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.bodySmall
@@ -875,6 +876,7 @@ Panel {
               Text {
                 id: voiceLabel
                 text: root.ambientVoiceLabel
+                textFormat: Text.PlainText
                 color: root.foreground
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.body
@@ -919,6 +921,7 @@ Panel {
               Text {
                 id: strengthValue
                 text: String(Math.round(strengthSlider.liveValue))
+                textFormat: Text.PlainText
                 color: root.dim
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.bodySmall
@@ -996,6 +999,10 @@ Panel {
           width: parent.width
           visible: root.modeRowVisible
           text: root.ancHint
+          // Mode labels come from the device; Qt's AutoText would render one
+          // that looks like markup (and load what it names). Every Text here
+          // that shows a runtime value is plain text for the same reason.
+          textFormat: Text.PlainText
           color: root.dim
           font.family: root.fontFamily
           font.pixelSize: Style.font.caption
@@ -1008,6 +1015,7 @@ Panel {
         Text {
           width: parent.width
           text: root.keyHint
+          textFormat: Text.PlainText
           color: root.dim
           font.family: root.fontFamily
           font.pixelSize: Style.font.caption
@@ -1270,6 +1278,7 @@ Panel {
       // mark, which is centred on the slot with Math.round. One pixel of
       // disagreement is visible, so the mark is positioned by the same rule.
       text: slot.written ? Model.barText(slot.level, true) : ""
+      textFormat: Text.PlainText
       hasVisualContent: true
       foreground: slot.tint
       slotSize: Style.bar.iconSlot * (slot.written && slot.level >= 0 ? 2 : 1)
@@ -1378,6 +1387,7 @@ Panel {
     Text {
       id: rowGlyph
       text: row.known ? Model.levelGlyph(row.level, row.charging) : Model.UNKNOWN_GLYPH
+      textFormat: Text.PlainText
       color: row.tint
       font.family: root.fontFamily
       font.pixelSize: Style.font.iconLarge
@@ -1388,6 +1398,7 @@ Panel {
     Text {
       id: rowLabel
       text: row.label
+      textFormat: Text.PlainText
       color: root.foreground
       font.family: root.fontFamily
       font.pixelSize: Style.font.body
@@ -1434,6 +1445,7 @@ Panel {
     Text {
       id: rowPercent
       text: Model.percentLabel(row.level)
+      textFormat: Text.PlainText
       color: row.tint
       opacity: row.strength
       font.family: root.fontFamily

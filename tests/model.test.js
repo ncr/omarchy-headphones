@@ -1647,3 +1647,12 @@ Deno.test("the Tour Pro 3 row takes no other device's claim", () => {
       device.backend, device.model);
   }
 });
+
+Deno.test("a custom mode name from the device can never read as rich text", () => {
+  const line = { available: ["anc", "custom2", "custom3"],
+                 modeLabels: { custom2: '<img src="http://evil/x.png">', custom3: " <b>Run</b> " } };
+  const options = Model.modeOptions(Model.modesAvailable(line, "bose"), "bose", line.modeLabels);
+  assertEquals(options.map(o => o.label),
+    ["ANC", "‹img src=\"http://evil/x.png\"›", "‹b›Run‹/b›"]);
+  for (const o of options) assertEquals(/[<>]/.test(o.label + o.tooltip), false);
+});

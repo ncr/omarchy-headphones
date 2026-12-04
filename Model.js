@@ -982,8 +982,10 @@ function modeOptions(available, backend, reported) {
     var value = available[j]
     if (!isCustomMode(value)) continue
     custom++
-    var label = typeof named[value] === "string" && named[value] !== ""
-      ? named[value] : "Custom " + custom
+    // The name is the device's own: plainText, as for device names, because
+    // Omarchy's ButtonGroup draws it in Qt's automatic text format.
+    var reportedLabel = typeof named[value] === "string" ? plainText(named[value]).trim() : ""
+    var label = reportedLabel !== "" ? reportedLabel : "Custom " + custom
     var key = customKey(label, taken)
     if (key !== "") taken.push(key)
     out.push({ value: value, key: key, label: label, tooltip: label + " (custom mode)" })
