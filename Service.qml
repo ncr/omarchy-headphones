@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Bluetooth
 import Quickshell.Services.Mpris
 import "Model.js" as Model
+import "shared" as Shared
 
 // Everything about the earbuds that must exist exactly once, and one follower
 // per set of earbuds that is connected.
@@ -13,7 +14,9 @@ import "Model.js" as Model
 // out, two BLE bridges would each hold a link open on the earbuds' radio, and
 // one drained battery would produce as many warnings as you have monitors.
 // Loaded as a service instead, this runs once for the session; every panel finds
-// it with shell.serviceFor("io.github.ncr.omaphones") and only draws what it says.
+// it with shell.serviceFor("io.github.ncr.omaphones"), or in
+// shared/ServiceRegistry.qml under a bar that has no such lookup, and only draws
+// what it says.
 //
 // What it does not do is talk to a device. It used to follow one — the best of
 // whatever was paired — and a JBL pair and a Sony headset connected at the same
@@ -115,7 +118,11 @@ Item {
   }
 
   onFollowedAddressesChanged: syncFollowers()
-  Component.onCompleted: syncFollowers()
+  Component.onCompleted: {
+    Shared.ServiceRegistry.register(root)
+    syncFollowers()
+  }
+  Component.onDestruction: Shared.ServiceRegistry.unregister(root)
 
   Instantiator {
     id: followerHost

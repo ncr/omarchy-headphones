@@ -3,6 +3,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
+import "shared" as Shared
 
 // Earbuds battery on the bar, per earbud and for the case.
 //
@@ -48,8 +49,11 @@ Panel {
 
   // The one instance of the plugin's service, shared by every monitor's copy of
   // this widget. Null for the moment between the bar loading and the service
-  // being constructed, and while the plugin is disabled.
-  readonly property var service: bar && bar.shell ? bar.shell.serviceFor("io.github.ncr.omaphones") : null
+  // being constructed, and while the plugin is disabled. The shell is asked
+  // first; a replacement bar gives its widgets a shell that answers null, and
+  // there the service is taken from where it registered itself.
+  readonly property var service: (bar && bar.shell ? bar.shell.serviceFor("io.github.ncr.omaphones") : null)
+    || Shared.ServiceRegistry.service
 
   // Every device the service follows, in the order it draws them: one icon each.
   readonly property var followed: service ? service.followed : []

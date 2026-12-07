@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """Probe the Sony MDR channel on a headset: init, then ask for the NC/ASM state.
 
 Usage: sony_probe.py <address> [seconds] [v1|v2] [set:off|nc|ambient[:level[:voice]]]

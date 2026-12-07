@@ -111,6 +111,9 @@ seconds all afternoon.
   before the first frame goes out (vendor UUID suffix, reported name), with
   `UNKNOWN` for a model nobody has held. A pinned model's row is not edited
   for another model's sake.
+- **The system Python.** The first line is `#!/usr/bin/python3`: the modules
+  below exist only there, and `env` finds whatever Python the session's PATH
+  has first. `tools/check` holds it.
 - **No outside dependency.** Omarchy ships `python-dbus`, `python-gobject`
   and `bluez-utils`; a missing one is reported on stdout in the shape above
   and exit 4, never installed.

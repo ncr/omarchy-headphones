@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """Discover what a QCY headset exposes and capture its replies.
 
     tools/qcy_probe.py ADDRESS [--listen SECONDS]

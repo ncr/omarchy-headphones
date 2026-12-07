@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """Probe EarFun earbuds over SPP: read the noise control, print every frame.
 
 Usage: earfun_probe.py [--listen SECONDS] [--cycle MODE[,MODE...]] <address>

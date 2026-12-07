@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """Hold one RFCOMM link to Huawei FreeBuds and mirror their battery.
 
     huawei-bridge <classic-address> <reported-name>

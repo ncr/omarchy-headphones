@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """Ask a Sony MDR v2 headset the SYSTEM wearing-status question directly.
 
 sony-bridge sends this to any model without a MODELS row saying otherwise

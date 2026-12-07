@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """Hold one HeyMelody RFCOMM link to OPPO earbuds and mirror the listening mode.
 
     oppo-bridge <classic-address>

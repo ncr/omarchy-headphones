@@ -127,6 +127,7 @@ skipped line names the tool this machine lacks.
 | `Service.qml` | the followed devices, the Fast Pair reader, parking and backoff, the IPC methods |
 | `DeviceFollower.qml` | one device: reading, bridge process, the state the panel reads |
 | `Panel.qml` | the panel |
+| `shared/ServiceRegistry.qml` | how the panel finds the service under a replacement bar |
 | `<brand>-bridge` | one process per protocol; `BRIDGE.md` is their contract |
 | `gfps-reader` | the Fast Pair Message Stream reader, one for every device |
 | `tests/harness.py`, `tests/pins/` | how a bridge is tested; the frozen sessions |
