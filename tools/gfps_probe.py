@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """Dump Google Fast Pair Message Stream frames from a paired Bluetooth device.
 
 Registers an org.bluez.Profile1 for the Message Stream UUID, asks BlueZ to

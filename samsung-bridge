@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """Hold one Samsung SPP link and mirror the Buds2 noise-control state.
 
     samsung-bridge <classic-address>

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """Talk the JBL vendor protocol on RFCOMM UUID 8a482a08-5507-42ac-b673-a88df48b3fc7.
 
 Frame, deduced from the device's own replies:

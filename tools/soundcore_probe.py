@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """Probe Soundcore listening mode over RFCOMM.
 
 Registers an org.bluez.Profile1 for the Soundcore vendor UUID (0cf12d31-fac3-4553-bd80-d6832e7...),

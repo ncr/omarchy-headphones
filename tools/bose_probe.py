@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """Diagnostic Profile1 probe: these UUID paths did not reach QC45 BMAP.
 
 For a QC45 capture with state restoration, use bose_session.py.

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """NC9 Pro BLE battery and six listening modes. See BRIDGE.md and PROTOCOL.md.
 
     tozo-bridge <classic-address> <reported-name>

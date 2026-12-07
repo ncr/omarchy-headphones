@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """Probe OPPO HeyMelody listening mode over RFCOMM.
 
 Registers an org.bluez.Profile1 for the HeyMelody SPP UUID

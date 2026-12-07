@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """Probe Compact GAIA on Xiaomi Buds 5 Pro: handshake, GET mode, optional SET.
 
 Usage: xiaomi_probe.py <address> [seconds] [set:off|anc|ambient]

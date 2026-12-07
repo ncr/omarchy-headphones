@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """Probe a Redmi Buds Xiaomi channel: read the mode and battery, print every frame.
 
 Usage: redmi_probe.py [--name NAME] [--listen SECONDS] [--cycle MODE[,MODE...]] <address>

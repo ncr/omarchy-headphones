@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """Listen on the JBL vendor RFCOMM channel and log every frame. Sends nothing.
 
 Usage: jbl_listen.py <address> [seconds]

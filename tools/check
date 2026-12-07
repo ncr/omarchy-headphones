@@ -32,6 +32,19 @@ else
   fail "python syntax"; echo "$out"
 fi
 
+# ---- The helpers run under the system Python. python-dbus and PyGObject exist
+#      only there, and `env python3` is whatever mise, pyenv or a venv put
+#      first on the session's PATH (issue #39).
+wrong=
+for helper in $bridges gfps-reader $(grep -lE '^ *(import dbus|import gi|from gi)' tools/*.py); do
+  [ "$(head -n 1 "$helper")" = '#!/usr/bin/python3' ] || wrong="$wrong $helper"
+done
+if [ -z "$wrong" ]; then
+  ok "helpers use the system python"
+else
+  fail "first line is not #!/usr/bin/python3:$wrong"
+fi
+
 # ---- The bridge tests, pins included.
 if out=$(python3 -m unittest discover -s tests -t . -p '*_test.py' 2>&1); then
   ok "bridge tests ($(echo "$out" | grep -o 'Ran [0-9]* tests'))"

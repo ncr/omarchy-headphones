@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """Hold one Sony MDR RFCOMM link and mirror the headset's listening mode.
 
     sony-bridge <classic-address> [<rfcomm-uuid>] [<device-name>]
