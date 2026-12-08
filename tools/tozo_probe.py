@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """Capture the NC9 Pro's own BLE replies, optionally cycle and restore six modes.
 
 Run outside the installed plugin. Release its bridge using useModeControl first.
