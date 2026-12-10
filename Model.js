@@ -591,7 +591,8 @@ var BACKENDS = [
     // iAP2-style DETECT channel that is not BMAP — the bridge probes its
     // channel candidates with BMAP itself.
     uuids: [BOSE_BMAP_UUID, BOSE_SPP_UUID], args: ["address"],
-    // The custom slots the owner set up, named by the headset (QC45: "Work").
+    // The custom slots the owner set up, named by the headset (QuietComfort
+    // Headphones: "Work").
     customModes: true },
   { name: "tozo", bridge: "tozo-bridge",
     modelNames: ["TOZO NC9 Pro"],
@@ -819,8 +820,9 @@ var MODE_OPTIONS = [
 
 // ---- Modes the owner set up on the device itself.
 //
-// A Bose headset keeps custom slots (two on a QC45, more on newer models) that
-// its owner names in the Bose app. A bridge on a row with `customModes` offers
+// A Bose headset keeps custom slots after Quiet and Aware (slots 2 and 3 on
+// the QC45 and the QuietComfort Headphones) that its owner sets up in the Bose
+// app. A bridge on a row with `customModes` offers
 // each as "custom<slot>" and reports its name in `modeLabels`; how many there
 // are is the device's to say, so they are not in MODE_OPTIONS. They are drawn
 // after the fixed modes, in the order the bridge lists them.

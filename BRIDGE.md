@@ -40,12 +40,13 @@ device changed on its own. Flush after every line. Keys:
 |:--|:--|:--|
 | `modes` | bool | required. `true`: the device answered and the row is live. `false`: something is wrong, and `error` says what |
 | `error` | string | with `modes: false` — the one sentence the panel shows |
-| `mode` | string | `off` · `anc` · `ambient` · `talkthru` — `MODE_ORDER` in `Model.js`, the names every bridge may use; a row in `BACKENDS` may allow more in its `extraModes` (TOZO: `wind`, `leisure`, `adaptive`) |
+| `mode` | string | `off` · `anc` · `ambient` · `talkthru` — `MODE_ORDER` in `Model.js`, the names every bridge may use; a row in `BACKENDS` may allow more in its `extraModes` (TOZO: `wind`, `leisure`, `adaptive`). On a row with `customModes` (Bose) also `custom<index>`, a slot the owner set up on the device, by its own index (`custom2`), and `other`, a slot the bridge cannot name: no button is lit |
 | `available` | list | the modes this device has, from the list above. Absent means all four (the JBL protocol has fixed slots); otherwise list exactly what the device offers |
 | `level` | int | the Ambient dial — Sony 0-20, Soundcore 1-5, JBL Tour Pro 3 1-7; the range is the row's `ambient` in `BACKENDS`. Only on a device that has one |
 | `voice` | bool | the switch beside the dial — Focus on voice (Sony), wind noise reduction (Soundcore). Only with `level` |
 | `worn` | bool | a wear sensor: on the ears or not. Sent only after the device has said; a device that never says never carries the key |
 | `strength` | int | a numeric ANC strength while in ANC (JBL Tour Pro 3, 1-7); the range is the row's `strength` in `BACKENDS`. Only on a device that has one |
+| `modeLabels` | object | on a row with `customModes`: each `custom<index>` in `available` -> the name the device gives it. A custom mode without one is numbered by the panel ("Custom 1"). Not carried forward by `DeviceFollower.qml`, so send it on every line that lists custom modes |
 | `ancLevel` | string | how strong the noise cancelling is: `low` · `mid` · `high` · `adaptive` (Nothing). With `ancLevels` |
 | `ancLevels` | list | the strengths this device grades in, from the four above, weakest first |
 | `latency` | bool | the low-latency switch (Nothing). Only after the device has answered for it |
