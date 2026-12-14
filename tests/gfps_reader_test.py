@@ -480,10 +480,26 @@ class BluezOwnStream(unittest.TestCase):
         sony = self.follower(SONY)
         self.f.supervise(); self.fire()
         sony.supervise()
-        self.assertEqual(self.glib.timers, [])
+        self.assertEqual(self.takeovers_scheduled(), [])
         self.answer_disconnects()
         self.reprobes.pop()()
-        self.assertEqual([t[0] for t in self.glib.timers], [reader.TAKEOVER_PAUSE * 1000])
+        self.assertEqual(self.takeovers_scheduled(), [reader.TAKEOVER_PAUSE * 1000])
+
+    def takeovers_scheduled(self):
+        return [t[0] for t in self.glib.timers if t[1] == self.takeover.run]
+
+    def test_the_first_takeover_waits_for_the_device_to_settle_and_wakes_on_time(self):
+        # On the WH-CH720N a takeover two seconds after it connected lost to its
+        # hands-free profile coming up after it; one at thirty seconds held.
+        sony = self.follower(SONY)
+        sony.takeover_due = self.now + reader.TAKEOVER_SETTLE
+        self.takeover.bluez = True
+        sony.supervise()
+        self.assertEqual(self.takeovers_scheduled(), [])
+        self.assertEqual([t[0] for t in self.glib.timers], [reader.TAKEOVER_SETTLE * 1000 + 100])
+        self.now += reader.TAKEOVER_SETTLE
+        self.fire()
+        self.assertEqual(self.takeovers_scheduled(), [0])
 
     def test_a_refresh_cycles_our_own_channel_without_a_word_in_between(self):
         self.seed(bluez_part('left', 100), bluez_part('right', 100), bluez_part('case', 20))

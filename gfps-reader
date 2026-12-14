@@ -208,8 +208,14 @@ ALREADY_CONNECTED_TEXTS = (
 # every device. A device that still has no channel after one waits longer for
 # the next, doubling up to the limit, so one that refuses the channel for good
 # does not keep the others' registration moving.
+#
+# The settle is how long after a device is attached before its first takeover:
+# while a device connects, every one of its profiles that comes up has BlueZ
+# open its own channel again, and a takeover in the first seconds was seen on
+# the WH-CH720N to lose to the hands-free profile arriving after it.
 TAKEOVER_GAP_MS = 1000
 TAKEOVER_PAUSE = 10
+TAKEOVER_SETTLE = 8
 TAKEOVER_BACKOFF_FIRST = 20
 TAKEOVER_BACKOFF_MAX = 300
 
@@ -732,6 +738,8 @@ class Follower:
         self.taking_until = 0
         # A refresh asked a takeover to cycle the channel we already hold.
         self.cycling = False
+        # A supervisor run is set for when the next takeover is due.
+        self.waking = False
         self.state = State(address)
         self.reader = None
         self.device = None
@@ -777,6 +785,7 @@ class Follower:
                                      "org.bluez.Device1")
         self.retries = 0
         self.attempts = 0
+        self.takeover_due = max(self.takeover_due, monotonic() + TAKEOVER_SETTLE)
         GLib.timeout_add(300, self.supervise)
         return False
 
@@ -980,6 +989,8 @@ class Follower:
                 return False
             if monotonic() >= self.takeover_due:
                 self.takeover.want(self)
+            else:
+                self.wake_when_due()
             return False
         if self.device is None or self.calling:
             return False
@@ -1014,6 +1025,21 @@ class Follower:
             return True
         return self.batteries is not None and self.batteries.reads_stream
 
+    def wake_when_due(self):
+        """Come back when the next takeover may be asked for, rather than at
+        the next steady check up to twenty seconds after it."""
+        if self.waking:
+            return
+        self.waking = True
+
+        def wake():
+            self.waking = False
+            self.supervise()
+            return False
+
+        wait = max(0, self.takeover_due - monotonic())
+        GLib.timeout_add(int(wait * 1000) + 100, wake)
+
     def needs_channel(self):
         """Whether a takeover that has come round still has work here."""
         if self.dropped or self.device is None:
@@ -1036,6 +1062,7 @@ class Follower:
             self.takeover_due = monotonic() + min(
                 TAKEOVER_BACKOFF_MAX,
                 TAKEOVER_BACKOFF_FIRST * 2 ** (self.takeovers - 1))
+            self.wake_when_due()
         self.taking_until = monotonic() + TAKEOVER_PAUSE
         if self.device is None:
             then()
