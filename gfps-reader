@@ -85,10 +85,11 @@ Frame: [group u8][code u8][length u16 big-endian][payload]. Group 3 is device
 information, code 3 is battery: one byte per component, high bit charging, low
 seven bits the percentage, 0x7F for "no reading".
 
-BlueZ 5.88 reads the Message Stream itself. Its own `fastpair` profile owns the
-UUID, so ConnectProfile opens BlueZ's channel rather than ours and no socket ever
-reaches NewConnection; what it read is published instead as one org.bluez.Battery1
-object per part under the device (`battery_left`, `battery_right`,
+BlueZ 5.88 reads the Message Stream itself. Its own `fastpair` profile and our
+registration race for the one channel; whichever opens it first keeps it, and a
+ConnectProfile of ours was seen to open BlueZ's, never ours. A channel of ours
+is read as always. When BlueZ's won, what it read is published as one
+org.bluez.Battery1 object per part under the device (`battery_left`, `battery_right`,
 `battery_case`, Identifier left/right/case, Source "Fast Pair Message Stream").
 Those are mirrored into the same lines, so the shell cannot tell the two apart.
 Once BlueZ is seen publishing them this process stops opening and dropping the
@@ -771,7 +772,7 @@ class Follower:
             self.close_reader("replaced by a new channel")
             self.state.quiet = False
         self.attempts = 0
-        self.reader = Reader(fd, self.state, on_close=self.schedule_supervisor)
+        self.reader = Reader(fd, self.state, on_close=self.channel_closed)
 
     def close_reader(self, reason):
         reader = self.reader
@@ -848,6 +849,14 @@ class Follower:
 
     def schedule_supervisor(self):
         GLib.timeout_add_seconds(4, self.supervise)
+
+    def channel_closed(self):
+        """Our own channel went. Where BlueZ has a profile of its own it is the
+        one that reconnects — ours would only be asked through it — so what it
+        publishes takes over now rather than an error waiting for its next
+        change."""
+        self.bluez_reading()
+        self.schedule_supervisor()
 
     # -- BlueZ's own stream --------------------------------------------------
 

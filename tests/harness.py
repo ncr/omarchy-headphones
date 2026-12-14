@@ -163,6 +163,9 @@ class FakeGLib:
         self.timers.append((ms, fn, args, self.serial))
         return self.serial
 
+    def timeout_add_seconds(self, seconds, fn, *args):
+        return self.timeout_add(seconds * 1000, fn, *args)
+
     def io_add_watch(self, *_args):
         return 0
 

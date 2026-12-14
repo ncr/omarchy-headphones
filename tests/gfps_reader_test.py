@@ -354,3 +354,12 @@ class BluezOwnStream(unittest.TestCase):
         })
         self.assertEqual(self.lines, [])
         self.assertIsNone(self.batteries.reading(LIBERTY_5))
+
+    def test_when_our_own_channel_goes_bluez_takes_over_at_once(self):
+        incoming, outgoing = os.pipe()
+        self.addCleanup(os.close, outgoing)
+        self.seed(bluez_part('left', 100), bluez_part('right', 100), bluez_part('case', 20))
+        self.f.take_socket(incoming)
+        self.f.reader.close('message stream closed by the device')
+        self.assertTrue(self.lines[-1]['stream'])
+        self.assertEqual(self.levels(self.lines[-1]), (False, 100, 100, 20))
