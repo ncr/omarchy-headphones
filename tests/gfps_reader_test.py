@@ -333,12 +333,16 @@ class BluezOwnStream(unittest.TestCase):
         self.batteries.properties_changed(reader.BATTERY_INTERFACE, {'Percentage': 21, 'Charging': True}, [], path=case)
         self.assertEqual(self.lines[-1]['case'], 21)
         self.assertTrue(self.lines[-1]['caseCharging'])
-        # BlueZ drops both properties when its stream closes.
-        for part in ('left', 'right', 'case'):
+        # BlueZ drops both properties when its stream closes. A part going
+        # unknown is a line; all of them gone is BlueZ's channel closed, which
+        # leaves the last line standing rather than a line with no levels.
+        for part in ('left', 'right'):
             self.batteries.properties_changed(reader.BATTERY_INTERFACE, {}, ['Percentage', 'Charging'],
                                               path=LIBERTY_5_PATH + '/battery_' + part)
-        self.assertEqual(self.levels(self.lines[-1]), (False, -1, -1, -1))
-        self.assertFalse(self.lines[-1]['caseCharging'])
+        self.assertEqual(self.levels(self.lines[-1]), (False, -1, -1, 21))
+        before = len(self.lines)
+        self.batteries.properties_changed(reader.BATTERY_INTERFACE, {}, ['Percentage', 'Charging'], path=case)
+        self.assertEqual(len(self.lines), before)
 
     def test_parts_added_later_arrive_by_signal(self):
         self.seed()
@@ -412,15 +416,38 @@ class BluezOwnStream(unittest.TestCase):
         # The WH-CH720N on 2026-12-14: BlueZ held its channel and published
         # nothing, its battery being one byte, and our ConnectProfile opened
         # BlueZ's channel again rather than ours.
+        # The first ask finds BlueZ's channel open and gets the empty success
+        # BlueZ gives for a channel already open; the second drops it first.
         sony = self.follower(SONY)
         sony.supervise()
         self.assertEqual([x[:2] for x in self.calls], [('connect', SONY)])
+        self.calls[-1][2]['reply_handler']()
+        self.assertFalse(self.takeover.bluez)
+        self.fire()
+        self.assertEqual([x[:2] for x in self.calls][-1], ('disconnect', SONY))
+        self.answer_disconnects()
+        self.assertEqual(self.calls[-1][:2], ('connect', SONY))
         self.calls[-1][2]['reply_handler']()
         self.assertTrue(self.takeover.bluez)
         self.fire()
         self.assertEqual(self.calls[-1][:2], ('disconnect', SONY))
         self.answer_disconnects()
         self.assertEqual(len(self.reprobes), 1)
+
+    def test_an_empty_success_for_a_channel_already_open_is_not_bluez(self):
+        # Before 5.88 too, a channel BlueZ counts as open — one of ours,
+        # refused before its device was followed — is answered with a success
+        # and no socket. That alone must not switch the reader to takeovers.
+        sony = self.follower(SONY)
+        sony.supervise()
+        self.calls[-1][2]['reply_handler']()
+        self.assertFalse(self.takeover.bluez)
+        self.fire()
+        self.answer_disconnects()
+        self.socket(sony)
+        self.calls[-1][2]['reply_handler']()
+        self.assertFalse(self.takeover.bluez)
+        self.assertEqual(self.reprobes, [])
 
     def test_a_connect_that_brought_our_socket_is_the_bluez_before_5_88(self):
         # BlueZ answers a profile of ours only after our NewConnection has been
@@ -525,3 +552,67 @@ class BluezOwnStream(unittest.TestCase):
         self.send(self.f, fd, battery)
         self.assertEqual(len(self.lines), before + 1)
         self.assertEqual(self.levels(self.lines[-1]), (False, 90, 90, 20))
+
+    def test_our_channel_closing_leaves_the_error_not_bluez_empty_parts(self):
+        # BlueZ keeps its parts, levels unknown, once the takeover dropped its
+        # channel; when the earbuds later close ours, those are no reading.
+        self.seed(bluez_part('left', None), bluez_part('right', None), bluez_part('case', None))
+        fd = self.socket(self.f)
+        self.send(self.f, fd, bytes([3, 3, 0, 3, 90, 90, 20]))
+        self.f.reader.close('message stream closed by the device')
+        self.assertEqual(self.lines[-1], {'address': LIBERTY_5, 'stream': False,
+                                          'error': 'message stream closed by the device'})
+        self.now += 60
+        self.f.supervise()
+        self.assertFalse(self.lines[-1]['stream'])
+
+    def test_a_takeover_that_does_not_hold_twice_is_reported(self):
+        self.takeover.bluez = True
+        sony = self.follower(SONY)
+        for _ in range(2):
+            self.now = max(self.now, sony.takeover_due) + 1
+            sony.supervise(); self.fire(); self.answer_disconnects()
+            self.reprobes.pop()()
+        self.assertEqual(self.lines[-1], {'address': SONY, 'stream': False,
+                                          'error': 'cannot take the message stream back from BlueZ'})
+
+    def test_a_refresh_without_a_channel_keeps_the_wait_a_failed_takeover_set(self):
+        self.takeover.bluez = True
+        self.f.supervise(); self.fire(); self.answer_disconnects(); self.reprobes.pop()()
+        self.now += reader.TAKEOVER_PAUSE + 1
+        self.f.refresh(); self.fire()
+        self.assertEqual(len([c for c in self.calls if c[0] == 'disconnect']), 1)
+        self.assertEqual(self.f.takeovers, 1)
+
+    def test_refreshes_cycle_our_channel_no_more_than_every_thirty_seconds(self):
+        self.takeover.bluez = True
+        cycles = lambda: len(self.reprobes) + len([t for t in self.glib.timers if t[1] == self.takeover.run])
+        self.socket(self.f)
+        self.f.refresh(); self.fire(); self.answer_disconnects(); self.reprobes.pop()()
+        self.socket(self.f)
+        self.now += reader.TAKEOVER_PAUSE + 1
+        self.f.refresh()
+        self.assertEqual(cycles(), 0)
+        self.now += reader.TAKEOVER_CYCLE_PAUSE
+        self.f.refresh()
+        self.assertEqual(cycles(), 1)
+
+    def test_a_headset_with_no_message_stream_is_not_taken_over(self):
+        self.takeover.bluez = True
+        bose = self.follower('04:52:C7:00:00:01')
+        bose.uuids = ['0000110b-0000-1000-8000-00805f9b34fb']
+        bose.supervise(); self.fire()
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.lines[-1]['error'], 'the device has no Fast Pair message stream')
+
+    def test_an_answer_from_a_bluetoothd_that_has_gone_cannot_end_a_newer_takeover(self):
+        self.takeover.bluez = True
+        self.f.supervise(); self.fire(); self.answer_disconnects()
+        stale = self.reprobes.pop()
+        self.takeover.clear()
+        self.takeover.bluez = True
+        sony = self.follower(SONY)
+        sony.supervise(); self.fire()
+        self.assertTrue(self.takeover.busy)
+        stale()
+        self.assertTrue(self.takeover.busy)

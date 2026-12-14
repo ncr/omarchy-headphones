@@ -95,8 +95,8 @@ under the device (`battery_left`, `battery_right`, `battery_case`, Identifier
 left/right/case, Source "Fast Pair Message Stream") and drops the model ID, the
 BLE address and a single-battery headset's one byte. So this process takes the
 channel back, which is what every model had before 5.88 (see Takeover): BlueZ's
-channel is dropped with DisconnectProfile, which BlueZ does not reopen by
-itself, and the registration is made again, which has BlueZ open ours on every
+channel is dropped with DisconnectProfile, which leaves it closed for the
+moment, and the registration is made again, which has BlueZ open ours on every
 connected device that has no channel. While a device has no channel of ours,
 what BlueZ read is mirrored into the same lines, so the shell cannot tell the
 two apart.
@@ -216,6 +216,7 @@ ALREADY_CONNECTED_TEXTS = (
 TAKEOVER_GAP_MS = 1000
 TAKEOVER_PAUSE = 10
 TAKEOVER_SETTLE = 8
+TAKEOVER_CYCLE_PAUSE = 30
 TAKEOVER_BACKOFF_FIRST = 20
 TAKEOVER_BACKOFF_MAX = 300
 
@@ -619,9 +620,12 @@ class Takeover:
     battery from it. Two things BlueZ does make the channel ours again, both
     read in its source and seen on the WH-CH720N on 2026-12-14:
 
-     - DisconnectProfile drops BlueZ's channel, and BlueZ does not reopen it by
-       itself. It tries again only when another of the device's profiles
-       connects — ours, a moment later — and then finds the channel busy.
+     - DisconnectProfile drops BlueZ's channel without the retry BlueZ keeps
+       for a channel that failed. It tries again when another of the device's
+       profiles connects — ours, a moment later — finds the channel busy, and
+       from then on retries on a backoff of one second to a minute. So once
+       our channel closes, BlueZ has it back within a minute, and the next
+       takeover is what returns it.
      - A registration probes every connected device and opens the new
        profile's channel on each. bluetoothd lets go of its copy of our sockets
        when the registration goes, but the sockets are ours as well and stay
@@ -647,6 +651,9 @@ class Takeover:
         self.busy = False
         self.timer = None
         self.last = None
+        # Which run an answer belongs to: one still out from a bluetoothd
+        # that has gone must not end a run started since.
+        self.run_id = 0
 
     def clear(self):
         """bluetoothd went away. The next one may be another version, and an
@@ -654,6 +661,7 @@ class Takeover:
         self.bluez = False
         self.wanted = {}
         self.busy = False
+        self.run_id += 1
         if self.timer is not None:
             GLib.source_remove(self.timer)
             self.timer = None
@@ -678,31 +686,36 @@ class Takeover:
             return False
         self.busy = True
         self.last = monotonic()
+        self.run_id += 1
+        run = self.run_id
         left = {"count": len(followers)}
+
+        def finished():
+            if run != self.run_id:
+                return
+            self.busy = False
+            self.schedule()
 
         def released():
             left["count"] -= 1
-            if left["count"] == 0 and self.busy:
-                self.reprobe(self.finished)
+            if left["count"] == 0 and run == self.run_id:
+                self.reprobe(finished)
 
         for follower in followers:
             follower.release_channel(released)
         return False
 
-    def finished(self):
-        self.busy = False
-        self.schedule()
 
-
-def find_device_path(bus, address):
+def find_device(bus, address):
+    """(object path, the service UUIDs it lists), or (None, None)."""
     wanted = address.upper()
     objects = dbus.Interface(bus.get_object("org.bluez", "/"),
                              "org.freedesktop.DBus.ObjectManager").GetManagedObjects()
     for path, interfaces in objects.items():
         device = interfaces.get("org.bluez.Device1")
         if device and str(device.get("Address", "")).upper() == wanted:
-            return str(path)
-    return None
+            return str(path), [str(u).lower() for u in device.get("UUIDs", [])]
+    return None, None
 
 
 class Follower:
@@ -740,6 +753,15 @@ class Follower:
         self.cycling = False
         # A supervisor run is set for when the next takeover is due.
         self.waking = False
+        # When a refresh last cycled the channel we hold. Each cycle is a
+        # takeover, which makes the registration again for every device, so
+        # a caller asking every few seconds is answered no faster than this.
+        self.cycled_at = None
+        # The service UUIDs BlueZ lists for the device, read at attach; None
+        # until then, and empty while BlueZ has not resolved them.
+        self.uuids = None
+        # The ConnectProfile out came right after a DisconnectProfile of ours.
+        self.after_drop = False
         self.state = State(address)
         self.reader = None
         self.device = None
@@ -774,7 +796,7 @@ class Follower:
         if self.dropped:
             return False
         try:
-            path = find_device_path(self.bus, self.address)
+            path, uuids = find_device(self.bus, self.address)
         except dbus.DBusException as error:
             return self.retry_attach(
                 "cannot reach BlueZ: %s" % error.get_dbus_message(), initial)
@@ -783,6 +805,7 @@ class Follower:
                 "no paired device with address %s" % self.address, initial)
         self.device = dbus.Interface(self.bus.get_object("org.bluez", path),
                                      "org.bluez.Device1")
+        self.uuids = uuids
         self.retries = 0
         self.attempts = 0
         self.takeover_due = max(self.takeover_due, monotonic() + TAKEOVER_SETTLE)
@@ -856,22 +879,30 @@ class Follower:
         self.device.DisconnectProfile(UUID, timeout=CALL_TIMEOUT,
                                       reply_handler=done, error_handler=done)
 
-    def connect_profile(self):
+    def connect_profile(self, after_drop=False):
         """Ask BlueZ to open the channel. The socket arrives at NewConnection,
         not here: this only learns whether the asking was refused."""
         if self.device is None:
             return
         self.calling = True
         self.sockets_at_connect = self.sockets
+        self.after_drop = after_drop
         self.device.ConnectProfile(UUID, timeout=CALL_TIMEOUT,
                                    reply_handler=self.on_connected,
                                    error_handler=self.on_connect_failed)
 
+    def connect_after_drop(self):
+        self.connect_profile(after_drop=True)
+
     def on_connected(self):
         self.calling = False
-        if (self.takeover is not None and self.sockets == self.sockets_at_connect
+        if (self.takeover is not None and self.after_drop
+                and self.sockets == self.sockets_at_connect
                 and not self.has_channel()):
-            # Opened, and nothing handed to us: BlueZ's own profile answered.
+            # Opened right after we dropped the channel, and nothing handed to
+            # us: BlueZ's own profile answered. Only after a drop, because a
+            # channel BlueZ counts as open already — one of ours refused before
+            # its device was followed — is answered with an empty success too.
             self.takeover.bluez = True
             self.attempts = 0
             self.supervise()
@@ -946,7 +977,16 @@ class Follower:
             self.bluez_reading()
             if self.takeover is None or self.device is None:
                 return
-            self.cycling = self.has_channel()
+            if not self.has_channel():
+                # The supervisor's own wait holds: a refresh is no reason to
+                # take the channel sooner than a failed takeover allows.
+                self.supervise()
+                return
+            now = monotonic()
+            if self.cycled_at is not None and now < self.cycled_at + TAKEOVER_CYCLE_PAUSE:
+                return
+            self.cycled_at = now
+            self.cycling = True
             self.takeover.want(self)
             return
         if self.device is None or self.calling:
@@ -959,7 +999,7 @@ class Follower:
         # takes a moment must not count towards the error the fourth failed
         # attempt reports.
         self.attempts = 0
-        self.disconnect_profile(then=self.connect_profile)
+        self.disconnect_profile(then=self.connect_after_drop)
 
     # -- keeping it up -----------------------------------------------------
 
@@ -987,6 +1027,11 @@ class Follower:
             self.bluez_reading()
             if self.takeover is None or self.device is None or self.calling:
                 return False
+            if self.uuids and UUID not in self.uuids:
+                # Nothing to take: a headset with no Message Stream, which
+                # ConnectProfile would have said by failing.
+                self.state.stream_down("the device has no Fast Pair message stream")
+                return False
             if monotonic() >= self.takeover_due:
                 self.takeover.want(self)
             else:
@@ -1001,7 +1046,7 @@ class Follower:
         # br-connection-busy means.
         self.attempts += 1
         if self.attempts > 1:
-            self.disconnect_profile(then=self.connect_profile)
+            self.disconnect_profile(then=self.connect_after_drop)
         else:
             self.connect_profile()
         return False
@@ -1040,6 +1085,13 @@ class Follower:
         wait = max(0, self.takeover_due - monotonic())
         GLib.timeout_add(int(wait * 1000) + 100, wake)
 
+    def bluez_levels(self):
+        """Whether BlueZ publishes any level at all for this device."""
+        if self.batteries is None:
+            return False
+        parts = self.batteries.reading(self.address)
+        return bool(parts) and any(level >= 0 for level, _ in parts.values())
+
     def needs_channel(self):
         """Whether a takeover that has come round still has work here."""
         if self.dropped or self.device is None:
@@ -1063,6 +1115,12 @@ class Follower:
                 TAKEOVER_BACKOFF_MAX,
                 TAKEOVER_BACKOFF_FIRST * 2 ** (self.takeovers - 1))
             self.wake_when_due()
+            if self.takeovers >= 2 and not self.bluez_levels():
+                # The last one did not hold and BlueZ has no level to stand
+                # in: say so, as four failed attempts did before 5.88, rather
+                # than leave the last reading on screen as if it were live.
+                self.state.stream_down(
+                    "cannot take the message stream back from BlueZ")
         self.taking_until = monotonic() + TAKEOVER_PAUSE
         if self.device is None:
             then()
@@ -1082,11 +1140,15 @@ class Follower:
             return
         if self.has_channel():
             return
-        parts = self.batteries.reading(self.address)
-        if parts is None:
+        if not self.bluez_levels():
+            # Nothing, or parts BlueZ has left with no level: its channel is
+            # closed — ours took it, or it lost it — and an empty reading
+            # would stand on the panel where the last real one, or the error
+            # line, belongs.
             return
         if monotonic() < self.taking_until:
             return
+        parts = self.batteries.reading(self.address)
         values = {"stream": True, "single": False,
                   "battery": -1, "batteryCharging": False}
         for name in COMPONENTS:

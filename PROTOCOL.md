@@ -142,8 +142,11 @@ the machine everything below was seen on has it on. Read in its source
   ([capture](docs/captures/jbl-tune230nc-bluez-5.88-takeover.txt)).
 
 So `gfps-reader` takes the channel back. `DisconnectProfile` drops BlueZ's
-channel, and BlueZ does not reopen it on its own: on the WH-CH720N it stayed
-closed until the reader's registration came back. A registration probes every connected
+channel without the retry BlueZ keeps for a channel that failed: on the
+WH-CH720N it stayed closed until the reader's registration came back. Once the
+reader's channel is up BlueZ fails against it and from then on retries on a
+backoff of one second to a minute, so when the reader's channel closes, BlueZ
+has the channel again within a minute, and the next takeover returns it. A registration probes every connected
 device and opens the registered profile's channel on each, so dropping the
 reader's registration and making it again opens the reader's channel wherever
 there is none. bluetoothd lets go of its own copy of the reader's sockets when
@@ -166,7 +169,12 @@ succeeds with no socket: BlueZ answers a registered profile only after its
 else's channel. BlueZ publishing a part read off the stream says the same.
 Before 5.88, or with `Experimental` off, neither happens and nothing changes.
 While a device has no channel of the reader's, BlueZ's parts are mirrored
-into its usual lines.
+into its usual lines, unless BlueZ has left them with no level — which it does
+when its own channel closes — and then the reader's last line stands. A
+device whose UUIDs have no Message Stream is not taken over; a takeover that
+has not held twice running is reported as the stream being down; and a
+refresh cycles a channel the reader holds no more than every thirty seconds,
+since each cycle makes the registration again.
 
 What it costs: BlueZ keeps trying for its channel, with a backoff from one
 second to a minute, and logs `fastpair profile connect failed … Device or
