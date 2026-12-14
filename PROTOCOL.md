@@ -110,6 +110,27 @@ Two things worth knowing:
   the HFP battery indicator, which has ten steps: it read `0x14 (20)` while the
   Message Stream reported 10% in both buds. Same hardware, coarser channel.
 
+### BlueZ 5.88 reads the stream itself
+
+BlueZ 5.88 brought a `fastpair` profile of its own for the same UUID. It wins:
+`ConnectProfile` opens BlueZ's channel, the reader's `NewConnection` never
+fires, and bluetoothd logs `fastpair profile connect failed … Device or
+resource busy` each time the reader drops the channel to ask again. What BlueZ
+reads it publishes as one `org.bluez.Battery1` object per part under the
+device — `Identifier` left, right or case, `Source` "Fast Pair Message
+Stream", `Percentage` and `Charging` absent while unknown. Seen on the
+soundcore Liberty 5 on 2026-12-14
+([capture](docs/captures/soundcore-liberty-5-bluez-5.88-batteries.txt)):
+left 100, right 100, case 20, while the panel showed BlueZ's single 100%.
+
+`gfps-reader` mirrors those objects into its usual lines and, once it has seen
+BlueZ publish a part from the stream, stops opening and dropping the channel
+for every device. Only the three-byte battery message reaches those objects:
+BlueZ 5.88 publishes no model ID and no BLE address, and nothing for a
+one-byte single battery. On it the JBL mode row, which waits for the BLE
+address, and a single-battery headset's Fast Pair figure should be missing —
+read from the code, not yet seen on those devices.
+
 ## The RFCOMM vendor channel — a dead end worth recording
 
 `8a482a08-5507-42ac-b673-a88df48b3fc7` is the only RFCOMM channel that replies

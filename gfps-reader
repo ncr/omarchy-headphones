@@ -85,6 +85,18 @@ Frame: [group u8][code u8][length u16 big-endian][payload]. Group 3 is device
 information, code 3 is battery: one byte per component, high bit charging, low
 seven bits the percentage, 0x7F for "no reading".
 
+BlueZ 5.88 reads the Message Stream itself. Its own `fastpair` profile owns the
+UUID, so ConnectProfile opens BlueZ's channel rather than ours and no socket ever
+reaches NewConnection; what it read is published instead as one org.bluez.Battery1
+object per part under the device (`battery_left`, `battery_right`,
+`battery_case`, Identifier left/right/case, Source "Fast Pair Message Stream").
+Those are mirrored into the same lines, so the shell cannot tell the two apart.
+Once BlueZ is seen publishing them this process stops opening and dropping the
+channel, for every device: each drop would cut BlueZ's own stream. Only the
+three-byte battery message gets there — no model ID, no BLE address, and no
+single-battery headset, whose one byte BlueZ does not publish — so those
+devices fall back to what the shell does without a stream.
+
 Spec: https://developers.google.com/nearby/fast-pair/specifications/extensions/messagestream
 """
 import ctypes
@@ -130,6 +142,14 @@ CODE_BATTERY = 0x03
 CODE_FIRMWARE = 0x09
 
 NO_READING = 0x7F
+
+# BlueZ's own reading of the stream (see the docstring): the interface it
+# publishes, the parts it names, and the Source that says it was the stream.
+BATTERY_INTERFACE = "org.bluez.Battery1"
+OBJECT_MANAGER = "org.freedesktop.DBus.ObjectManager"
+PROPERTIES = "org.freedesktop.DBus.Properties"
+BLUEZ_STREAM_SOURCE = "Fast Pair Message Stream"
+COMPONENTS = ("left", "right", "case")
 
 ADDRESS = re.compile(r"^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
 
@@ -469,6 +489,99 @@ class Reader:
             self.on_close()
 
 
+class BluezBatteries:
+    """The per-part batteries BlueZ 5.88 publishes from its own Message Stream.
+
+    Kept by object path, because a PropertiesChanged names nothing else; each
+    entry remembers which device and which part it is. `owns_stream` turns on
+    the first time BlueZ is seen publishing a part it read off the stream, and
+    stays on until bluetoothd goes away: it is a fact about the BlueZ that runs,
+    not about one device, and the followers stop fighting it for the channel.
+    """
+
+    def __init__(self, on_change=None):
+        self.objects = {}
+        self.owns_stream = False
+        self.on_change = on_change
+
+    def clear(self):
+        """bluetoothd went away, and the objects with it. A new one may be
+        another version, so whether it owns the stream is found out again."""
+        self.objects = {}
+        self.owns_stream = False
+
+    def seed(self, managed):
+        for path, interfaces in managed.items():
+            if BATTERY_INTERFACE in interfaces:
+                self.added(path, interfaces[BATTERY_INTERFACE])
+
+    def interfaces_added(self, path, interfaces):
+        if BATTERY_INTERFACE in interfaces:
+            self.added(path, interfaces[BATTERY_INTERFACE])
+
+    def interfaces_removed(self, path, interfaces):
+        if BATTERY_INTERFACE not in interfaces:
+            return
+        entry = self.objects.pop(str(path), None)
+        if entry is not None:
+            self.notify(entry["address"])
+
+    def properties_changed(self, interface, changed, invalidated, path=None):
+        if str(interface) != BATTERY_INTERFACE or path is None:
+            return
+        entry = self.objects.get(str(path))
+        if entry is None:
+            return
+        self.apply(entry, changed, invalidated)
+        self.notify(entry["address"])
+
+    def added(self, path, props):
+        # Only the parts the panel has rows for. The device's own Battery1 has
+        # no Identifier and is BlueZ's single figure, which the shell reads
+        # through Quickshell already.
+        identifier = str(props.get("Identifier", ""))
+        if identifier not in COMPONENTS:
+            return
+        address = address_from_path(props.get("Device", path))
+        if not address:
+            return
+        entry = {"address": address, "identifier": identifier,
+                 "level": -1, "charging": False}
+        self.objects[str(path)] = entry
+        if str(props.get("Source", "")) == BLUEZ_STREAM_SOURCE:
+            self.owns_stream = True
+        self.apply(entry, props, [])
+        self.notify(address)
+
+    @staticmethod
+    def apply(entry, changed, invalidated):
+        # Both properties are absent while unknown — BlueZ drops them when its
+        # stream closes — so an invalidated one is a part with no reading, not
+        # one that kept its last.
+        if "Percentage" in changed:
+            level = int(changed["Percentage"])
+            entry["level"] = level if 0 <= level <= 100 else -1
+        if "Charging" in changed:
+            entry["charging"] = bool(changed["Charging"])
+        if "Percentage" in invalidated:
+            entry["level"] = -1
+        if "Charging" in invalidated:
+            entry["charging"] = False
+
+    def reading(self, address):
+        """{part: (level, charging)} for one device, or None when BlueZ
+        publishes no part of it."""
+        parts = {}
+        for entry in self.objects.values():
+            if entry["address"] == address:
+                parts[entry["identifier"]] = (entry["level"], entry["charging"])
+        return parts or None
+
+    def notify(self, address):
+        if self.on_change is not None:
+            self.on_change(address)
+
+
 def find_device_path(bus, address):
     wanted = address.upper()
     objects = dbus.Interface(bus.get_object("org.bluez", "/"),
@@ -489,9 +602,12 @@ class Follower:
     else's.
     """
 
-    def __init__(self, bus, address):
+    def __init__(self, bus, address, batteries=None):
         self.bus = bus
         self.address = address
+        # BlueZ's own reading of the stream, shared by every follower; None in
+        # a process that has not been given one (the tests).
+        self.batteries = batteries
         self.state = State(address)
         self.reader = None
         self.device = None
@@ -671,7 +787,16 @@ class Follower:
         This is what restarting the process used to do, minus the registration
         that every other device is now sharing.
         """
-        if self.dropped or self.device is None or self.calling:
+        if self.dropped:
+            return
+        if self.bluez_owns_stream():
+            # The stream is BlueZ's and dropping it is not ours to do; what it
+            # last read is current, because it publishes every change. Saying
+            # it again is the whole refresh.
+            self.state.announce_again()
+            self.bluez_reading()
+            return
+        if self.device is None or self.calling:
             return
         self.state.quiet = True
         self.close_reader("refreshing")
@@ -702,6 +827,11 @@ class Follower:
         if self.reader is not None and self.reader.alive:
             self.attempts = 0
             return False
+        if self.bluez_owns_stream():
+            # BlueZ's own profile answers ConnectProfile, so asking again only
+            # drops its channel and the battery it was reading.
+            self.attempts = 0
+            return False
         if self.device is None or self.calling:
             return False
 
@@ -718,6 +848,40 @@ class Follower:
 
     def schedule_supervisor(self):
         GLib.timeout_add_seconds(4, self.supervise)
+
+    # -- BlueZ's own stream --------------------------------------------------
+
+    def bluez_owns_stream(self):
+        return self.batteries is not None and self.batteries.owns_stream
+
+    def bluez_reading(self):
+        """Write what BlueZ read off the stream, as a line of our own.
+
+        A channel of our own wins while it is up: it carries the model ID and
+        the BLE address too, and two sources taking turns would be two
+        readings fighting over one line. Nothing published for this device is
+        nothing to say — the device has gone, and the shell knows that from
+        BlueZ already.
+        """
+        if self.dropped or self.batteries is None:
+            return
+        if self.reader is not None and self.reader.alive:
+            return
+        parts = self.batteries.reading(self.address)
+        if parts is None:
+            return
+        values = {"stream": True, "single": False,
+                  "battery": -1, "batteryCharging": False}
+        for name in COMPONENTS:
+            level, charging = parts.get(name, (-1, False))
+            values[name] = level
+            values[name + "Charging"] = charging
+        # A stream that was reported down has to be reported up even when the
+        # levels did not move, or the error line stays the last word.
+        if self.state.values.get("stream") is False:
+            self.state.announce_again()
+        self.state.stream_up()
+        self.state.update(values, reading=True)
 
 
 def main():
@@ -745,6 +909,34 @@ def main():
     # name so the D-Bus methods, the stdin commands and the supervisor tick can
     # share it without `global`.
     followers = {}
+
+    # BlueZ's own reading of the stream, where it has one (5.88 on). Signals
+    # rather than polling: it publishes a change the moment a battery message
+    # arrives, which is as soon as a channel of our own would have it.
+    def on_battery(address):
+        follower = followers.get(address)
+        if follower is not None:
+            follower.bluez_reading()
+
+    batteries = BluezBatteries(on_battery)
+    bus.add_signal_receiver(batteries.interfaces_added,
+                            signal_name="InterfacesAdded",
+                            dbus_interface=OBJECT_MANAGER, bus_name="org.bluez")
+    bus.add_signal_receiver(batteries.interfaces_removed,
+                            signal_name="InterfacesRemoved",
+                            dbus_interface=OBJECT_MANAGER, bus_name="org.bluez")
+    bus.add_signal_receiver(batteries.properties_changed,
+                            signal_name="PropertiesChanged",
+                            dbus_interface=PROPERTIES, bus_name="org.bluez",
+                            arg0=BATTERY_INTERFACE, path_keyword="path")
+
+    def seed_batteries():
+        try:
+            managed = dbus.Interface(bus.get_object("org.bluez", "/"),
+                                     OBJECT_MANAGER).GetManagedObjects()
+        except dbus.DBusException:
+            return
+        batteries.seed(managed)
 
     def follower_for(path):
         address = address_from_path(path)
@@ -849,6 +1041,7 @@ def main():
             # that line has no way of its own to tell it has gone stale.
             registration["reported"] = None
             emit({"stream": True})
+        seed_batteries()
         for follower in list(followers.values()):
             follower.attach(initial)
         return False
@@ -858,12 +1051,13 @@ def main():
         widget syncing a list and not a person typing."""
         if address in followers:
             return
-        follower = Follower(bus, address)
+        follower = Follower(bus, address, batteries)
         followers[address] = follower
         # With no registration there is nothing to attach to yet; register()
         # attaches every follower as soon as bluetoothd takes the profile.
         if registration["live"]:
             follower.attach(True)
+        follower.bluez_reading()
 
     def unfollow(address):
         follower = followers.pop(address, None)
@@ -871,7 +1065,7 @@ def main():
             follower.drop()
 
     for given in argv:
-        followers[given.upper()] = Follower(bus, given.upper())
+        followers[given.upper()] = Follower(bus, given.upper(), batteries)
 
     register(True)
 
@@ -881,6 +1075,7 @@ def main():
         if not owner:
             for follower in list(followers.values()):
                 follower.forget()
+            batteries.clear()
             registration["manager"] = None
             registration["owner"] = None
             registration["live"] = False

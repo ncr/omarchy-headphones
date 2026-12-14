@@ -222,3 +222,135 @@ class FollowerLifecycle(unittest.TestCase):
         self.f.supervise(); self.f.refresh()
         self.assertEqual(self.calls, before)
         self.assertTrue(self.f.state.quiet)
+
+
+# BlueZ 5.88's own reading of the stream, as the Liberty 5 showed it
+# (docs/captures/soundcore-liberty-5-bluez-5.88-batteries.txt).
+LIBERTY_5 = '00:7F:1D:71:D4:C6'
+LIBERTY_5_PATH = '/org/bluez/hci0/dev_00_7F_1D_71_D4_C6'
+
+
+def bluez_part(identifier, percentage, charging=False, source='Fast Pair Message Stream'):
+    props = {'Device': LIBERTY_5_PATH, 'Identifier': identifier, 'Source': source,
+             'Charging': charging}
+    if percentage is not None:
+        props['Percentage'] = percentage
+    return LIBERTY_5_PATH + '/battery_' + identifier, {reader.BATTERY_INTERFACE: props}
+
+
+class BluezOwnStream(unittest.TestCase):
+    def setUp(self):
+        self.lines = []
+        for name, value in [('emit', self.lines.append), ('GLib', harness.FakeGLib())]:
+            p = patch.object(reader, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        self.followers = {}
+        self.batteries = reader.BluezBatteries(
+            lambda address: self.followers[address].bluez_reading() if address in self.followers else None)
+        self.f = reader.Follower(None, LIBERTY_5, self.batteries)
+        self.followers[LIBERTY_5] = self.f
+        self.calls = []
+        calls = self.calls
+        class Device:
+            def ConnectProfile(self, uuid, **kwargs): calls.append(('connect', uuid, kwargs))
+            def DisconnectProfile(self, uuid, **kwargs): calls.append(('disconnect', uuid, kwargs))
+        self.f.device = Device()
+
+    def seed(self, *parts, device_battery=True):
+        managed = dict(parts)
+        if device_battery:
+            # The device's own Battery1 has no Identifier: BlueZ's single figure.
+            managed[LIBERTY_5_PATH] = {'org.bluez.Device1': {}, reader.BATTERY_INTERFACE: {'Percentage': 100}}
+        self.batteries.seed(managed)
+
+    def levels(self, line):
+        return tuple(line[k] for k in ('single', 'left', 'right', 'case'))
+
+    def test_the_liberty_5_parts_become_a_three_part_reading(self):
+        self.seed(bluez_part('left', 100), bluez_part('right', 100), bluez_part('case', 20))
+        line = self.lines[-1]
+        self.assertEqual(line['address'], LIBERTY_5)
+        self.assertTrue(line['stream'])
+        self.assertEqual(self.levels(line), (False, 100, 100, 20))
+        self.assertEqual(line['battery'], -1)
+        self.assertTrue(self.batteries.owns_stream)
+
+    def test_while_bluez_owns_the_stream_the_channel_is_left_alone(self):
+        self.seed(bluez_part('left', 100), bluez_part('right', 100), bluez_part('case', 20))
+        self.f.supervise()
+        self.f.supervise()
+        self.assertEqual(self.calls, [])
+
+    def test_refresh_says_the_same_reading_again_without_touching_the_channel(self):
+        self.seed(bluez_part('left', 100), bluez_part('right', 100), bluez_part('case', 20))
+        before = len(self.lines)
+        self.f.refresh()
+        self.assertEqual(self.calls, [])
+        self.assertEqual(len(self.lines), before + 1)
+        self.assertEqual(self.levels(self.lines[-1]), (False, 100, 100, 20))
+
+    def test_a_change_and_an_invalidated_level_reach_the_line(self):
+        self.seed(bluez_part('left', 100), bluez_part('right', 100), bluez_part('case', 20))
+        case = LIBERTY_5_PATH + '/battery_case'
+        self.batteries.properties_changed(reader.BATTERY_INTERFACE, {'Percentage': 21, 'Charging': True}, [], path=case)
+        self.assertEqual(self.lines[-1]['case'], 21)
+        self.assertTrue(self.lines[-1]['caseCharging'])
+        # BlueZ drops both properties when its stream closes.
+        for part in ('left', 'right', 'case'):
+            self.batteries.properties_changed(reader.BATTERY_INTERFACE, {}, ['Percentage', 'Charging'],
+                                              path=LIBERTY_5_PATH + '/battery_' + part)
+        self.assertEqual(self.levels(self.lines[-1]), (False, -1, -1, -1))
+        self.assertFalse(self.lines[-1]['caseCharging'])
+
+    def test_parts_added_later_arrive_by_signal(self):
+        self.seed()
+        self.assertEqual(self.lines, [])
+        self.assertFalse(self.batteries.owns_stream)
+        self.batteries.interfaces_added(*bluez_part('left', 64))
+        self.assertEqual(self.levels(self.lines[-1]), (False, 64, -1, -1))
+        self.batteries.interfaces_added(*bluez_part('right', None))
+        self.assertEqual(self.levels(self.lines[-1]), (False, 64, -1, -1))
+
+    def test_removed_parts_say_nothing_and_give_the_channel_back_after_bluetoothd_goes(self):
+        self.seed(bluez_part('left', 100))
+        before = len(self.lines)
+        path, interfaces = bluez_part('left', 100)
+        self.batteries.interfaces_removed(path, list(interfaces))
+        self.assertEqual(len(self.lines), before)
+        self.assertIsNone(self.batteries.reading(LIBERTY_5))
+        self.batteries.clear()
+        self.f.supervise()
+        self.assertEqual([x[0] for x in self.calls], ['connect'])
+
+    def test_a_channel_of_our_own_wins_over_bluez(self):
+        incoming, outgoing = os.pipe()
+        self.addCleanup(os.close, outgoing)
+        self.f.reader = reader.Reader(incoming, self.f.state)
+        self.addCleanup(self.f.reader.close, 'test complete')
+        self.seed(bluez_part('left', 100), bluez_part('right', 100), bluez_part('case', 20))
+        self.assertEqual(self.lines, [])
+
+    def test_a_part_from_another_source_is_shown_but_does_not_claim_the_stream(self):
+        self.seed(bluez_part('left', 50, source='HFP'))
+        self.assertEqual(self.lines[-1]['left'], 50)
+        self.assertFalse(self.batteries.owns_stream)
+
+    def test_an_error_line_is_followed_by_a_stream_line_even_with_unchanged_levels(self):
+        self.seed(bluez_part('left', 100), bluez_part('right', 100), bluez_part('case', 20))
+        self.f.state.stream_down('lost')
+        self.assertFalse(self.lines[-1]['stream'])
+        self.f.bluez_reading()
+        self.assertTrue(self.lines[-1]['stream'])
+        self.assertNotIn('error', self.lines[-1])
+
+    def test_another_device_or_an_unknown_part_is_not_this_one(self):
+        other = '/org/bluez/hci0/dev_78_5E_A2_76_7F_20'
+        self.batteries.seed({
+            other + '/battery_left': {reader.BATTERY_INTERFACE: {
+                'Device': other, 'Identifier': 'left', 'Percentage': 10}},
+            LIBERTY_5_PATH + '/battery_x': {reader.BATTERY_INTERFACE: {
+                'Device': LIBERTY_5_PATH, 'Identifier': 'stem', 'Percentage': 10}},
+        })
+        self.assertEqual(self.lines, [])
+        self.assertIsNone(self.batteries.reading(LIBERTY_5))

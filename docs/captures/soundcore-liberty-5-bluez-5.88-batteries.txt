@@ -1,0 +1,33 @@
+# soundcore Liberty 5 on BlueZ 5.88 (Arch bluez 5.88-1), 2026-12-14, ncr.
+# BlueZ's own fastpair profile holds the Message Stream; gfps-reader got no
+# socket. What BlueZ publishes instead, one Battery1 object per part:
+
+$ busctl introspect org.bluez /org/bluez/hci0/dev_00_7F_1D_71_D4_C6/battery_left org.bluez.Battery1
+.Charging   property b         false                                   emits-change
+.Device     property o         "/org/bluez/hci0/dev_00_7F_1D_71_D4_C6" emits-change
+.Identifier property s         "left"                                  emits-change
+.Percentage property y         100                                     emits-change
+.Source     property s         "Fast Pair Message Stream"              emits-change
+
+$ busctl introspect org.bluez /org/bluez/hci0/dev_00_7F_1D_71_D4_C6/battery_right org.bluez.Battery1
+.Charging   property b         false                                   emits-change
+.Device     property o         "/org/bluez/hci0/dev_00_7F_1D_71_D4_C6" emits-change
+.Identifier property s         "right"                                 emits-change
+.Percentage property y         100                                     emits-change
+.Source     property s         "Fast Pair Message Stream"              emits-change
+
+$ busctl introspect org.bluez /org/bluez/hci0/dev_00_7F_1D_71_D4_C6/battery_case org.bluez.Battery1
+.Charging   property b         false                                   emits-change
+.Device     property o         "/org/bluez/hci0/dev_00_7F_1D_71_D4_C6" emits-change
+.Identifier property s         "case"                                  emits-change
+.Percentage property y         20                                      emits-change
+.Source     property s         "Fast Pair Message Stream"              emits-change
+
+$ busctl get-property org.bluez /org/bluez/hci0/dev_00_7F_1D_71_D4_C6 org.bluez.Battery1 Percentage
+y 100
+
+$ journalctl -b | grep fastpair   (excerpt, while the reader was still cycling the profile)
+10:13:11 bluetoothd[1061]: profiles/fastpair/fastpair.c:fastpair_connect() Unable to start Fast Pair connection: connect to 00:7F:1D:71:D4:C6: Device or resource busy (16)
+10:13:11 bluetoothd[1061]: src/service.c:btd_service_connect() fastpair profile connect failed for 00:7F:1D:71:D4:C6: Input/output error
+10:13:13 bluetoothd[1061]: profiles/fastpair/fastpair.c:fastpair_connect() Unable to start Fast Pair connection: connect to 00:7F:1D:71:D4:C6: Device or resource busy (16)
+10:13:13 bluetoothd[1061]: src/service.c:btd_service_connect() fastpair profile connect failed for 00:7F:1D:71:D4:C6: Input/output error
