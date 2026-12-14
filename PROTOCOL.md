@@ -136,7 +136,10 @@ the machine everything below was seen on has it on. Read in its source
   left 100, right 100, case 20, while the panel showed BlueZ's single 100%.
   No model ID, no BLE address, and nothing for a one-byte battery: the
   WH-CH720N got no `battery_*` object, and the panel fell back to BlueZ's
-  hands-free figure with no BLE address.
+  hands-free figure with no BLE address. The JBL TUNE230NC, while BlueZ held
+  its channel, showed its three levels from BlueZ's parts and no BLE address,
+  so no mode row: `modeFor JBL` said `unsupported`
+  ([capture](docs/captures/jbl-tune230nc-bluez-5.88-takeover.txt)).
 
 So `gfps-reader` takes the channel back. `DisconnectProfile` drops BlueZ's
 channel, and BlueZ does not reopen it on its own: on the WH-CH720N it stayed
@@ -150,7 +153,9 @@ registration's attempt on it is refused as busy. A takeover two seconds after
 the WH-CH720N connected lost, because its hands-free profile came up after
 the drop and BlueZ reopened its channel; the first takeover now waits eight
 seconds after a device is attached, and three reconnects of the WH-CH720N had
-the reader's channel back after 8, 8 and 11 seconds, BLE address included. A
+the reader's channel back after 8, 8 and 11 seconds, BLE address included. The
+JBL TUNE230NC, out of the case three times, had its BLE address after 9, 8
+and 10 seconds and its mode row, reading `anc`, after 25, 19 and 16. A
 refresh while BlueZ has its profile is a takeover too, since
 `DisconnectProfile` cannot reach the reader's channel; on the Liberty 5 it
 changed the socket and the panel's levels stayed on screen.

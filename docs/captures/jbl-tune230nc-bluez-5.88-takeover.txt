@@ -1,0 +1,40 @@
+# JBL TUNE230NC TWS on BlueZ 5.88 (Arch bluez 5.88-1, Experimental = true),
+# 2026-12-14, ncr. Reader of 8268640 (takeover, first one 8 s after the device
+# is attached) running in the shell, the Liberty 5 and the WH-CH720N connected.
+
+## Out of the case at 10:45:53
+
+10:45:56 ble=                  mode=unsupported | JBL TUNE230NC TWS · L 90% · R 100% · case 67%
+10:45:59 ble=                  mode=unsupported | (the same)
+10:46:02 ble=62:FC:73:42:F1:62 mode=unsupported
+10:46:12 ble=62:FC:73:42:F1:62 mode=pending
+10:46:18 ble=62:FC:73:42:F1:62 mode=anc
+         (omarchy-shell omaphones bleAddressFor JBL / modeFor JBL / statusFor JBL)
+
+For the first nine seconds the channel was BlueZ's: the levels came from its
+parts, and there was no BLE address, so no mode row.
+
+$ busctl tree org.bluez | grep dev_78_5E_A2_76_7F_20/battery
+      │ ├─ /org/bluez/hci0/dev_78_5E_A2_76_7F_20/battery_case
+      │ ├─ /org/bluez/hci0/dev_78_5E_A2_76_7F_20/battery_left
+      │ ├─ /org/bluez/hci0/dev_78_5E_A2_76_7F_20/battery_right
+$ busctl get-property org.bluez /org/bluez/hci0/dev_78_5E_A2_76_7F_20/battery_left org.bluez.Battery1 Source
+s "Fast Pair Message Stream"          (right and case the same)
+
+$ journalctl -b | grep -i '78:5E\|omaphones\|fastpair'   (excerpt)
+10:45:56 src/profile.c:connect_io() Unable to connect Omaphones: connect to 78:5E:A2:76:7F:20: Device or resource busy (16)
+         (the reader's profile, auto-connected as the earbuds came up: BlueZ's channel was already open)
+10:46:02 src/profile.c:record_cb() Connecting Omaphones failed: Input/output error
+         (the takeover's registration trying the other devices, whose channels the reader already holds)
+10:46:02 profiles/fastpair/fastpair.c:fastpair_connect() Unable to start Fast Pair connection: connect to 78:5E:A2:76:7F:20: Device or resource busy (16)
+10:46:03, :05, :09, :17 … the same, BlueZ backing off
+
+RFCOMM after the takeover: one socket each for the JBL, the Liberty 5 and the
+WH-CH720N held by gfps-reader; the mode link is jbl-bridge's, over BLE:
+/usr/bin/python3 …/jbl-bridge 62:FC:73:42:F1:62 71f20a
+
+## Two more rounds of disconnect / connect
+
+round 1: BLE address after 8 s, mode row (anc) after 19 s
+round 2: BLE address after 10 s, mode row (anc) after 16 s
+Levels throughout: L 90% · R 100% · case 67%
