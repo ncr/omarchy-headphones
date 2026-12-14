@@ -112,28 +112,60 @@ Two things worth knowing:
 
 ### BlueZ 5.88 reads the stream itself
 
-BlueZ 5.88 brought a `fastpair` profile of its own for the same UUID, and it
-races the reader's registration for the one channel. On the Liberty 5 both
-outcomes were seen. When BlueZ's won, the reader's `ConnectProfile` reopened
-BlueZ's channel rather than its own, `NewConnection` never fired for seven
-minutes of retries, and bluetoothd logged `fastpair profile connect failed …
-Device or resource busy` throughout. When the reader's won (right after a shell
-restart), it read the stream as before, BLE address included, and BlueZ kept
-retrying with the same message. What BlueZ reads it publishes as one `org.bluez.Battery1` object per part under the
-device — `Identifier` left, right or case, `Source` "Fast Pair Message
-Stream", `Percentage` and `Charging` absent while unknown. Seen on the
-soundcore Liberty 5 on 2026-12-14
-([capture](docs/captures/soundcore-liberty-5-bluez-5.88-batteries.txt)):
-left 100, right 100, case 20, while the panel showed BlueZ's single 100%.
+BlueZ 5.88 brought a `fastpair` profile of its own for the same UUID. It is
+marked experimental, so it runs only where bluetoothd has `Experimental =
+true` in `/etc/bluetooth/main.conf` (or `-E`); stock Arch ships it off, and
+the machine everything below was seen on has it on. Read in its source
+(`profiles/fastpair/fastpair.c`) and then seen on the devices:
 
-`gfps-reader` mirrors those objects into its usual lines whenever it has no
-channel of its own and, once it has seen BlueZ publish a part from the stream,
-stops opening and dropping the channel for every device. Only the three-byte
-battery message reaches those objects: BlueZ 5.88 publishes no model ID and no
-BLE address, and nothing for a one-byte single battery. So when BlueZ wins the
-race, the JBL mode row, which waits for the BLE address, and a single-battery
-headset's Fast Pair figure should be missing — read from the code, not yet
-seen on those devices.
+- **It opens its channel the moment a device connects**, and again whenever
+  another of the device's profiles connects, so it wins every ordinary
+  connect. With the shell running, a WH-CH720N that connected again had its
+  channel held by bluetoothd and none by the reader, every time
+  ([capture](docs/captures/sony-wh-ch720n-bluez-5.88-takeover.txt)).
+- **`ConnectProfile` and `DisconnectProfile` reach BlueZ's profile, not
+  ours.** Both take the first profile in the device's list that claims the
+  UUID, and BlueZ's built-in profile is listed before any registered one. On
+  the Liberty 5 the reader's `ConnectProfile` reopened BlueZ's channel for
+  seven minutes of retries and `NewConnection` never fired.
+- **It publishes only the three-byte battery,** as one `org.bluez.Battery1`
+  object per part under the device — `Identifier` left, right or case,
+  `Source` "Fast Pair Message Stream", `Percentage` and `Charging` absent
+  while unknown. Seen on the soundcore Liberty 5
+  ([capture](docs/captures/soundcore-liberty-5-bluez-5.88-batteries.txt)):
+  left 100, right 100, case 20, while the panel showed BlueZ's single 100%.
+  No model ID, no BLE address, and nothing for a one-byte battery: the
+  WH-CH720N got no `battery_*` object, and the panel fell back to BlueZ's
+  hands-free figure with no BLE address.
+
+So `gfps-reader` takes the channel back. `DisconnectProfile` drops BlueZ's
+channel, and BlueZ does not reopen it on its own: on the WH-CH720N it stayed
+closed until the reader's registration came back. A registration probes every connected
+device and opens the registered profile's channel on each, so dropping the
+reader's registration and making it again opens the reader's channel wherever
+there is none. bluetoothd lets go of its own copy of the reader's sockets when
+the registration goes, but the sockets are the reader's too and stay up: the
+Liberty 5 kept its channel through every takeover, and the new
+registration's attempt on it is refused as busy. A takeover two seconds after
+the WH-CH720N connected lost, because its hands-free profile came up after
+the drop and BlueZ reopened its channel; the first takeover now waits eight
+seconds after a device is attached, and three reconnects of the WH-CH720N had
+the reader's channel back after 8, 8 and 11 seconds, BLE address included. A
+refresh while BlueZ has its profile is a takeover too, since
+`DisconnectProfile` cannot reach the reader's channel; on the Liberty 5 it
+changed the socket and the panel's levels stayed on screen.
+
+The reader knows BlueZ has its profile when a `ConnectProfile` of its own
+succeeds with no socket: BlueZ answers a registered profile only after its
+`NewConnection` has been answered, so a success without one opened somebody
+else's channel. BlueZ publishing a part read off the stream says the same.
+Before 5.88, or with `Experimental` off, neither happens and nothing changes.
+While a device has no channel of the reader's, BlueZ's parts are mirrored
+into its usual lines.
+
+What it costs: BlueZ keeps trying for its channel, with a backoff from one
+second to a minute, and logs `fastpair profile connect failed … Device or
+resource busy` each time, for every device the reader holds.
 
 ## The RFCOMM vendor channel — a dead end worth recording
 

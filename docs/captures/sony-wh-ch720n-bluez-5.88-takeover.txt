@@ -1,0 +1,58 @@
+# Sony WH-CH720N on BlueZ 5.88 (Arch bluez 5.88-1, Experimental = true in
+# /etc/bluetooth/main.conf), 2026-12-14, ncr. Who holds the Fast Pair Message
+# Stream channel (df21fe2c-…), read off /proc/net/rfcomm and each process's
+# fds; an RFCOMM socket no user process holds is bluetoothd's.
+
+## 1. The headset connects while the shell runs (reader of 013631c)
+
+$ omarchy-shell omaphones statusFor WH ; bleAddressFor WH
+WH-CH720N · 100%
+                                  (empty: no channel of the reader's)
+$ busctl tree org.bluez | grep dev_88_92_CC_D1_B1_F2/battery
+                                  (nothing: BlueZ publishes no part for a one-byte battery)
+RFCOMM sockets:
+93863581 -> sony-bridge           (the mode channel, 956c7b26-…)
+93863580 -> bluetoothd            (BlueZ's own fastpair channel)
+93879361 -> wireplumber           (hands-free)
+93785727 -> gfps-reader           (the Liberty 5's channel, not this headset's)
+
+## 2. DisconnectProfile on BlueZ's channel
+
+$ busctl call org.bluez /org/bluez/hci0/dev_88_92_CC_D1_B1_F2 org.bluez.Device1 DisconnectProfile s df21fe2c-2515-4fdb-8886-f12c4d67927c
+93863580 gone, and still gone 6 s later: BlueZ did not reopen it by itself.
+
+## 3. The reader restarted, so its registration was made again
+
+reader rfcomm 93942226, 93942227 (the Liberty 5 and this headset)
+$ omarchy-shell omaphones bleAddressFor WH
+CA:D0:19:9C:8C:D3
+bluetoothd, from then on, every 2 … 60 s:
+10:30:33 src/service.c:btd_service_connect() fastpair profile connect failed for 88:92:CC:D1:B1:F2: Input/output error
+10:30:35 profiles/fastpair/fastpair.c:fastpair_connect() Unable to start Fast Pair connection: connect to 88:92:CC:D1:B1:F2: Device or resource busy (16)
+
+## 4. Disconnect and connect again, reader of 013631c still running
+
+RFCOMM: 93939438 -> bluetoothd ; gfps-reader holds only the Liberty 5's
+$ omarchy-shell omaphones bleAddressFor WH
+                                  (empty again: BlueZ wins every connect)
+
+## 5. Reader of 9a714d6 (takeover, no settle): disconnect and connect
+
+10:38:10 connected
+10:38:14 src/profile.c:connect_io() Unable to connect Omaphones: connect to 88:92:CC:D1:B1:F2: Device or resource busy (16)
+          (the takeover's registration came 4 s in, and BlueZ had reopened its
+           channel as the headset's other profiles came up after the drop)
+10:38:43 the next takeover, at the next steady check: the reader's channel holds
+$ omarchy-shell omaphones bleAddressFor WH
+CA:D0:19:9C:8C:D3
+
+## 6. Reader of 8268640 (first takeover 8 s after the device is attached)
+
+three rounds of disconnect / connect, time until bleAddressFor WH answered:
+round 1: 8 s     round 2: 8 s     round 3: 11 s
+The Liberty 5's channel stayed the reader's through every takeover.
+
+## 7. refreshFor Liberty while BlueZ has its profile
+
+The Liberty 5's socket changed (94181921 -> 94252565) and the panel read
+"soundcore Liberty 5 · L 90% · R 90% · case 20%" every second throughout.
