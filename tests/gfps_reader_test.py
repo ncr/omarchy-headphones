@@ -228,6 +228,8 @@ class FollowerLifecycle(unittest.TestCase):
 # (docs/captures/soundcore-liberty-5-bluez-5.88-batteries.txt).
 LIBERTY_5 = '00:7F:1D:71:D4:C6'
 LIBERTY_5_PATH = '/org/bluez/hci0/dev_00_7F_1D_71_D4_C6'
+SONY = canonical.MODELS['sony']['address']
+JBL = canonical.MODELS['jbl']['address']
 
 
 def bluez_part(identifier, percentage, charging=False, source='Fast Pair Message Stream'):
@@ -241,21 +243,50 @@ def bluez_part(identifier, percentage, charging=False, source='Fast Pair Message
 class BluezOwnStream(unittest.TestCase):
     def setUp(self):
         self.lines = []
-        for name, value in [('emit', self.lines.append), ('GLib', harness.FakeGLib())]:
+        self.glib = harness.FakeGLib()
+        self.now = 1000.0
+        for name, value in [('emit', self.lines.append), ('GLib', self.glib),
+                            ('monotonic', lambda: self.now)]:
             p = patch.object(reader, name, value)
             p.start()
             self.addCleanup(p.stop)
         self.followers = {}
         self.batteries = reader.BluezBatteries(
             lambda address: self.followers[address].bluez_reading() if address in self.followers else None)
-        self.f = reader.Follower(None, LIBERTY_5, self.batteries)
-        self.followers[LIBERTY_5] = self.f
+        # The registration dropped and made again, recorded; the test answers.
+        self.reprobes = []
+        self.takeover = reader.Takeover(self.reprobes.append)
         self.calls = []
+        self.f = self.follower(LIBERTY_5)
+
+    def follower(self, address):
+        f = reader.Follower(None, address, self.batteries, self.takeover)
+        self.followers[address] = f
         calls = self.calls
         class Device:
-            def ConnectProfile(self, uuid, **kwargs): calls.append(('connect', uuid, kwargs))
-            def DisconnectProfile(self, uuid, **kwargs): calls.append(('disconnect', uuid, kwargs))
-        self.f.device = Device()
+            def ConnectProfile(self, uuid, **kwargs): calls.append(('connect', address, kwargs))
+            def DisconnectProfile(self, uuid, **kwargs): calls.append(('disconnect', address, kwargs))
+        f.device = Device()
+        return f
+
+    def fire(self):
+        """Run every timer scheduled so far, as the main loop would."""
+        timers, self.glib.timers = self.glib.timers, []
+        for _ms, fn, args, _serial in timers:
+            fn(*args)
+
+    def answer_disconnects(self):
+        for name, _address, kwargs in self.calls:
+            if name == 'disconnect' and not kwargs.get('answered'):
+                kwargs['answered'] = True
+                kwargs['error_handler'](None)
+
+    def socket(self, f):
+        incoming, outgoing = os.pipe()
+        self.addCleanup(os.close, outgoing)
+        f.take_socket(incoming)
+        self.addCleanup(lambda: f.reader and f.reader.close('test complete'))
+        return outgoing
 
     def seed(self, *parts, device_battery=True):
         managed = dict(parts)
@@ -274,21 +305,27 @@ class BluezOwnStream(unittest.TestCase):
         self.assertTrue(line['stream'])
         self.assertEqual(self.levels(line), (False, 100, 100, 20))
         self.assertEqual(line['battery'], -1)
-        self.assertTrue(self.batteries.owns_stream)
+        self.assertTrue(self.batteries.reads_stream)
 
-    def test_while_bluez_owns_the_stream_the_channel_is_left_alone(self):
+    def test_while_bluez_reads_the_stream_the_channel_is_taken_not_asked_for(self):
         self.seed(bluez_part('left', 100), bluez_part('right', 100), bluez_part('case', 20))
         self.f.supervise()
         self.f.supervise()
         self.assertEqual(self.calls, [])
+        self.fire()
+        self.assertEqual([x[:2] for x in self.calls], [('disconnect', LIBERTY_5)])
+        self.assertEqual(self.reprobes, [])
+        self.answer_disconnects()
+        self.assertEqual(len(self.reprobes), 1)
 
-    def test_refresh_says_the_same_reading_again_without_touching_the_channel(self):
+    def test_refresh_says_the_same_reading_again_and_takes_the_channel(self):
         self.seed(bluez_part('left', 100), bluez_part('right', 100), bluez_part('case', 20))
         before = len(self.lines)
         self.f.refresh()
-        self.assertEqual(self.calls, [])
         self.assertEqual(len(self.lines), before + 1)
         self.assertEqual(self.levels(self.lines[-1]), (False, 100, 100, 20))
+        self.fire()
+        self.assertEqual([x[0] for x in self.calls], ['disconnect'])
 
     def test_a_change_and_an_invalidated_level_reach_the_line(self):
         self.seed(bluez_part('left', 100), bluez_part('right', 100), bluez_part('case', 20))
@@ -306,7 +343,7 @@ class BluezOwnStream(unittest.TestCase):
     def test_parts_added_later_arrive_by_signal(self):
         self.seed()
         self.assertEqual(self.lines, [])
-        self.assertFalse(self.batteries.owns_stream)
+        self.assertFalse(self.batteries.reads_stream)
         self.batteries.interfaces_added(*bluez_part('left', 64))
         self.assertEqual(self.levels(self.lines[-1]), (False, 64, -1, -1))
         self.batteries.interfaces_added(*bluez_part('right', None))
@@ -320,6 +357,7 @@ class BluezOwnStream(unittest.TestCase):
         self.assertEqual(len(self.lines), before)
         self.assertIsNone(self.batteries.reading(LIBERTY_5))
         self.batteries.clear()
+        self.takeover.clear()
         self.f.supervise()
         self.assertEqual([x[0] for x in self.calls], ['connect'])
 
@@ -334,7 +372,7 @@ class BluezOwnStream(unittest.TestCase):
     def test_a_part_from_another_source_is_shown_but_does_not_claim_the_stream(self):
         self.seed(bluez_part('left', 50, source='HFP'))
         self.assertEqual(self.lines[-1]['left'], 50)
-        self.assertFalse(self.batteries.owns_stream)
+        self.assertFalse(self.batteries.reads_stream)
 
     def test_an_error_line_is_followed_by_a_stream_line_even_with_unchanged_levels(self):
         self.seed(bluez_part('left', 100), bluez_part('right', 100), bluez_part('case', 20))
@@ -363,3 +401,111 @@ class BluezOwnStream(unittest.TestCase):
         self.f.reader.close('message stream closed by the device')
         self.assertTrue(self.lines[-1]['stream'])
         self.assertEqual(self.levels(self.lines[-1]), (False, 100, 100, 20))
+
+    # -- taking the channel back (BlueZ 5.88 with Experimental on) ----------
+
+    def send(self, f, fd, data):
+        os.write(fd, data)
+        f.reader.on_io(f.reader.fd, harness.FakeGLib.IO_IN)
+
+    def test_a_connect_that_brings_no_socket_was_bluez_and_starts_a_takeover(self):
+        # The WH-CH720N on 2026-12-14: BlueZ held its channel and published
+        # nothing, its battery being one byte, and our ConnectProfile opened
+        # BlueZ's channel again rather than ours.
+        sony = self.follower(SONY)
+        sony.supervise()
+        self.assertEqual([x[:2] for x in self.calls], [('connect', SONY)])
+        self.calls[-1][2]['reply_handler']()
+        self.assertTrue(self.takeover.bluez)
+        self.fire()
+        self.assertEqual(self.calls[-1][:2], ('disconnect', SONY))
+        self.answer_disconnects()
+        self.assertEqual(len(self.reprobes), 1)
+
+    def test_a_connect_that_brought_our_socket_is_the_bluez_before_5_88(self):
+        # BlueZ answers a profile of ours only after our NewConnection has been
+        # answered, so the socket is here before the success.
+        sony = self.follower(SONY)
+        sony.supervise()
+        self.socket(sony)
+        self.calls[-1][2]['reply_handler']()
+        self.assertFalse(self.takeover.bluez)
+        self.fire()
+        self.assertEqual([x[0] for x in self.calls], ['connect'])
+        self.assertEqual(self.reprobes, [])
+
+    def test_one_takeover_serves_every_device_that_wants_one_and_leaves_ours_alone(self):
+        self.takeover.bluez = True
+        jbl, sony = self.follower(JBL), self.follower(SONY)
+        self.socket(self.f)
+        for f in (self.f, jbl, sony):
+            f.supervise()
+        self.fire()
+        self.assertEqual(sorted(x[1] for x in self.calls), sorted([JBL, SONY]))
+        self.assertTrue(self.f.has_channel())
+        self.answer_disconnects()
+        self.assertEqual(len(self.reprobes), 1)
+
+    def test_the_jbl_gets_its_ble_address_back_from_the_channel_the_takeover_opens(self):
+        self.takeover.bluez = True
+        jbl = self.follower(JBL)
+        jbl.supervise()
+        self.fire()
+        self.answer_disconnects()
+        self.reprobes.pop()()
+        fd = self.socket(jbl)
+        self.send(jbl, fd, b''.join(canonical.frame('jbl', 'gfps', key) for key in ('model', 'ble', 'battery')))
+        line = self.lines[-1]
+        self.assertEqual((line['address'], line['modelId'], line['bleAddress']), (JBL, '71f20a', '64:3B:E9:EB:E3:0B'))
+        self.assertEqual(self.levels(line), (False, 70, 80, 67))
+
+    def test_a_device_still_without_a_channel_waits_longer_each_time(self):
+        self.takeover.bluez = True
+        disconnects = lambda: len([c for c in self.calls if c[0] == 'disconnect'])
+        self.f.supervise(); self.fire(); self.answer_disconnects()
+        self.reprobes.pop()()
+        self.now += 15
+        self.f.supervise(); self.fire()
+        self.assertEqual(disconnects(), 1)
+        self.now += 10
+        self.f.supervise(); self.fire()
+        self.assertEqual(disconnects(), 2)
+        self.answer_disconnects(); self.reprobes.pop()()
+        self.assertEqual(self.f.takeover_due - self.now, 2 * reader.TAKEOVER_BACKOFF_FIRST)
+        self.socket(self.f)
+        self.assertEqual((self.f.takeovers, self.f.takeover_due), (0, 0))
+
+    def test_two_takeovers_are_a_pause_apart_and_never_overlap(self):
+        self.takeover.bluez = True
+        sony = self.follower(SONY)
+        self.f.supervise(); self.fire()
+        sony.supervise()
+        self.assertEqual(self.glib.timers, [])
+        self.answer_disconnects()
+        self.reprobes.pop()()
+        self.assertEqual([t[0] for t in self.glib.timers], [reader.TAKEOVER_PAUSE * 1000])
+
+    def test_a_refresh_cycles_our_own_channel_without_a_word_in_between(self):
+        self.seed(bluez_part('left', 100), bluez_part('right', 100), bluez_part('case', 20))
+        battery = bytes([3, 3, 0, 3, 90, 90, 20])
+        fd = self.socket(self.f)
+        self.send(self.f, fd, battery)
+        before = len(self.lines)
+        self.f.refresh()
+        self.fire()
+        self.assertFalse(self.f.has_channel())
+        self.assertEqual([x[0] for x in self.calls], ['disconnect'])
+        # BlueZ's parts going unknown as its channel is dropped is the takeover
+        # itself, not news.
+        for part in ('left', 'right', 'case'):
+            self.batteries.properties_changed(reader.BATTERY_INTERFACE, {}, ['Percentage', 'Charging'],
+                                              path=LIBERTY_5_PATH + '/battery_' + part)
+        self.assertEqual(len(self.lines), before)
+        self.answer_disconnects()
+        self.reprobes.pop()()
+        # A refresh is not an outage: no wait is added for the next takeover.
+        self.assertEqual(self.f.takeovers, 0)
+        fd = self.socket(self.f)
+        self.send(self.f, fd, battery)
+        self.assertEqual(len(self.lines), before + 1)
+        self.assertEqual(self.levels(self.lines[-1]), (False, 90, 90, 20))
