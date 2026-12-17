@@ -178,6 +178,15 @@ Headphones not on the list? [Add yours](#add-your-own-headphones).
 </tr>
 </table>
 
+<table>
+<tr>
+<td width="50%"><img src="docs/gallery/nothing-ear-3.png" alt="Nothing Ear (3): left, right and case, Off / ANC / Ambient, the ANC level row and the low-latency switch" width="100%"></td>
+</tr>
+<tr>
+<td align="center">Nothing Ear (3) — <a href="https://github.com/lcd1232">@lcd1232</a></td>
+</tr>
+</table>
+
 ## What it does
 
 - **Battery level** — per earbud and the case, or the single battery of

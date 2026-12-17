@@ -1678,6 +1678,12 @@ Same protocol as the other earbuds; what this model showed:
   `00 92 ee 6c ee be 2c 01`, the address reversed, when the left bud left the
   link. Both are ignored.
 - The `29` codec flag answered `00` and is left alone.
+- **Through the widget** ([`docs/captures/nothing-ear-3-live.txt`](docs/captures/nothing-ear-3-live.txt)):
+  every mode, strength and the latency switch set over IPC came back as
+  requested; after a `bluetoothctl` disconnect and connect, a fresh bridge
+  reported the mode that was set before. The set also serves the Fast Pair
+  Message Stream, so the widget's battery figures come from there while it is
+  up.
 - **Untested**: charging (no charging bit was seen), multipoint isolation, and
   the acoustic effect of each mode.
 
