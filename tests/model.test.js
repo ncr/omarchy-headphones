@@ -937,6 +937,8 @@ Deno.test("bridge battery reads what the line carried and nothing more", () => {
 Deno.test("streamCase: Fast Pair case wins", () => {
   assertEquals(Model.streamCase({ case: 75 }, true,
     { battery: { case: 80, caseStale: true } }), { level: 75, stale: false });
+  // 0% is a reading, and the stream needs no bridge to be believed.
+  assertEquals(Model.streamCase({ case: 0 }, false, undefined), { level: 0, stale: false });
 });
 
 Deno.test("streamCase: bridge case, stale, when Fast Pair has none", () => {

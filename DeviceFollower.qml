@@ -122,8 +122,8 @@ Item {
   readonly property bool caseCharging: streaming ? reading.caseCharging === true
     : (bridgeBattery && Model.bridgeCharging(ancState, "case"))
   readonly property bool perBud: leftLevel >= 0 || rightLevel >= 0
-  // The case only reports while it is open. The Nothing bridge keeps its last
-  // reading and says so; the panel dims that row rather than dropping it, with
+  // The case only reports while it is open. The Nothing, TOZO and Huawei
+  // bridges keep its last reading and say how fresh it is; the panel dims that row rather than dropping it, with
   // or without a Fast Pair stream.
   readonly property bool caseStale: streaming ? streamCase.stale
     : (bridgeBattery && Model.bridgeCaseStale(ancState))
