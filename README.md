@@ -349,6 +349,10 @@ The icon is the meter:
 <td width="96"><img src="docs/mark-legend-low.png" width="80" alt="Low battery: the earbuds in the theme's alert colour, 12% and 8%"></td>
 <td><b>Low</b> — under the threshold (20% by default) the icon turns the theme's alert colour and a notification fires. Here 12% and 8%.</td>
 </tr>
+<tr>
+<td width="96"><img src="docs/mark-legend-solid.png" width="80" alt="Solid: the whole earbuds mark in one colour, no meter"></td>
+<td><b>Solid</b> — with <code>solidIcon</code> on, no meter: the whole icon in the bar's colour, the alert colour under the threshold, dim while disconnected.</td>
+</tr>
 </table>
 
 Keys, while the panel is open (the panel lists them itself, bottom rows):

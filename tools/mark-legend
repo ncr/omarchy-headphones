@@ -4,20 +4,38 @@
     tools/mark-legend [--out docs/mark-legend]
 
 Writes docs/mark-legend-earbuds.png (left 40, right 75),
-docs/mark-legend-headset.png (one battery at 60) and docs/mark-legend-low.png
-(12 and 8, in the urgent colour). Same geometry as the widget's
+docs/mark-legend-headset.png (one battery at 60), docs/mark-legend-low.png
+(12 and 8, in the urgent colour) and docs/mark-legend-solid.png (the
+solidIcon setting: the whole mark, no meter). Same geometry as the widget's
 HeadphonesMark in Panel.qml — stroke 9%, cups 30% wide and 46% tall, the band
 a ring clipped above the cups — with the dim copy at half brightness underneath
 and the bright copy filled from the bottom in two halves: left half = left
 earbud, right half = right earbud; a headset's one battery fills both. A set
 that reports a left and a right is drawn as a pair of earbuds, a headset as
 headphones. The case is a row in the panel, not part of the icon. A real screenshot at 100% explains
-nothing, which is why these are drawn.
+nothing, which is why these are drawn. The earbuds are Panel.qml's
+EarbudsGlyph: Material Design Icons' earbuds (U+F184F) from the Nerd Font the
+bar uses, fitted to the square and centred on its ink.
 """
 import os
+import subprocess
 import sys
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
+
+EARBUDS_GLYPH = "\U000f184f"   # Model.js EARBUDS_GLYPH
+
+
+def glyph_font_file():
+    """The font fontconfig picks for the glyph, as the shell's text does."""
+    try:
+        path = subprocess.run(["fc-match", "-f", "%{file}", ":charset=f184f"],
+                              capture_output=True, text=True, check=True).stdout.strip()
+        if path:
+            return path
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    return "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf"
 
 BG = (5, 24, 46, 255)          # the bar's background, sampled
 FG = (247, 221, 172, 255)      # the bar's foreground, sampled
@@ -46,20 +64,18 @@ def mark(size, scale=4, fg=FG):
 
 
 def earbuds(size, scale=4, fg=FG):
-    """The full bright earbuds mark: two capsules with a stem each, as in
-    Panel.qml's EarbudsMark — body 36% wide, 64% tall, stem 16% wide hanging
-    from the inner-bottom corner to the bottom edge."""
+    """The full bright earbuds mark: the glyph, its ink fitted to the square
+    and centred, as Panel.qml's EarbudsGlyph lays it out."""
     S = size * scale
-    body_w = max(3, round(size * 0.36)) * scale
-    body_h = max(5, round(size * 0.64)) * scale
-    stem_w = max(1, round(size * 0.16)) * scale
-    inset = round(size * 0.04) * scale
+    path = glyph_font_file()
+    ref = ImageFont.truetype(path, 100)
+    x0, y0, x1, y1 = ref.getbbox(EARBUDS_GLYPH, anchor="ls")
+    px = max(1, int(100 * min(S / (x1 - x0), S / (y1 - y0))))
+    font = ImageFont.truetype(path, px)
+    x0, y0, x1, y1 = font.getbbox(EARBUDS_GLYPH, anchor="ls")
     im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    for x in (inset, S - inset - body_w):
-        d.rounded_rectangle((x, 0, x + body_w - 1, body_h - 1), body_w // 2, fill=fg)
-    d.rounded_rectangle((inset + body_w - stem_w, body_h - stem_w, inset + body_w - 1, S - 1), stem_w // 2, fill=fg)
-    d.rounded_rectangle((S - inset - body_w, body_h - stem_w, S - inset - body_w + stem_w - 1, S - 1), stem_w // 2, fill=fg)
+    ImageDraw.Draw(im).text(((S - (x1 - x0)) / 2 - x0, (S - (y1 - y0)) / 2 - y0),
+                            EARBUDS_GLYPH, font=font, fill=fg, anchor="ls")
     return im
 
 
@@ -88,8 +104,9 @@ def meter(size, left, right, scale=4, fg=FG, buds=False):
     return out
 
 
-def tile(levels, size=16, scale=12, pad=10, fg=FG, buds=False):
-    m = meter(size, *levels, scale=scale, fg=fg, buds=buds)
+def tile(levels, size=16, scale=12, pad=10, fg=FG, buds=False, solid=False):
+    # solidIcon: the whole mark at full strength, no dim copy and no meter.
+    m = earbuds(size, scale, fg) if solid else meter(size, *levels, scale=scale, fg=fg, buds=buds)
     canvas = Image.new("RGBA", (m.width + 2 * pad * scale // 2, m.height + 2 * pad * scale // 2), BG)
     canvas.alpha_composite(m, (pad * scale // 2, pad * scale // 2))
     return canvas
@@ -106,7 +123,8 @@ def main():
     tile((60, 60)).save(base + "-headset.png")
     # Below the threshold the whole mark takes the theme's urgent colour.
     tile((12, 8), fg=URGENT, buds=True).save(base + "-low.png")
-    print(base + "-earbuds.png", base + "-headset.png")
+    tile((0, 0), buds=True, solid=True).save(base + "-solid.png")
+    print(base + "-earbuds.png", base + "-headset.png", base + "-low.png", base + "-solid.png")
 
 
 if __name__ == "__main__":
