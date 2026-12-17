@@ -962,6 +962,24 @@ function bridgeCaseStale(state) {
   return !!battery && typeof battery === "object" && battery.caseStale === true
 }
 
+// The case row while the Fast Pair stream is up: {level, stale}. The stream's
+// own figure wins. A closed case makes the stream say "no reading", and then a
+// bridge that is up and says itself how fresh its case figure is (a boolean
+// caseStale: Nothing / CMF, TOZO, Huawei) fills in, dimmed when it says so. A
+// bridge that never says (Samsung, OPPO, Redmi) does not: its figure could be
+// one nobody is updating, which must not read as current.
+function streamCase(reading, bridgeUp, state) {
+  var level = readerLevel(reading, "case")
+  if (level >= 0) return { level: level, stale: false }
+  var battery = state ? state.battery : undefined
+  if (bridgeUp && battery && typeof battery === "object" && !Array.isArray(battery)
+      && typeof battery.caseStale === "boolean") {
+    var kept = bridgeLevel(state, "case")
+    if (kept >= 0) return { level: kept, stale: battery.caseStale }
+  }
+  return { level: -1, stale: false }
+}
+
 // The buttons for the modes this device offers, in drawing order, each under
 // the name its row gives it. Custom modes come last, under the name the
 // device reported for each (`modeLabels` on the bridge's line), with a key

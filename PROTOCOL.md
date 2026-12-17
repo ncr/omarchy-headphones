@@ -1575,7 +1575,10 @@ plain "on".
 The battery is a fallback: the Fast Pair stream, where the device serves one,
 announces a change the moment it happens and wins while it is up. The case only
 reports while open, so the bridge keeps its last reading — on disk, six hours —
-and sends it as `caseStale`, which the panel dims.
+and sends it as `caseStale`, which the panel dims. A closed case also reads "no
+reading" on the stream; while the stream has no case figure, the panel takes the
+bridge's, dimmed as the bridge says (`Model.streamCase` — only bridges that send
+`caseStale` themselves: Nothing / CMF, TOZO and Huawei).
 
 Exit codes match the other bridges: 0 clean, 1 transient (the socket refused or
 closed), 3 silent (open, but the noise-control query went unanswered), 4 setup.
