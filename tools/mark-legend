@@ -17,6 +17,7 @@ nothing, which is why these are drawn. The earbuds are Panel.qml's
 EarbudsGlyph: Material Design Icons' earbuds (U+F184F) from the Nerd Font the
 bar uses, fitted to the square and centred on its ink.
 """
+import math
 import os
 import subprocess
 import sys
@@ -90,9 +91,12 @@ def regions(size, ink, buds):
         half = round(size / 2)
         return (0, 0, half, size), (half, 0, size - half, size)
     x, y, w, h = ink
+    if w <= 0 or h <= 0:
+        half = round(size / 2)
+        return (0, 0, half, size), (half, 0, size - half, size)
     split = round(x + w * EARBUDS_GAP)
     top = round(y)
-    rows = round(y + h) - top
+    rows = math.floor(y + h) - top   # floor: the last row is only anti-aliased tips
     return (0, top, split, rows), (split, top, size - split, rows)
 
 

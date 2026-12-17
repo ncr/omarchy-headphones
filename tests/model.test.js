@@ -393,20 +393,25 @@ Deno.test("markRegions: earbuds split at the glyph's gap and fill its ink rows",
   // markExtent 11 at scale 2: the glyph at 13 px, ink 10.92 x 9.88, centred.
   const ink = { x: 0.04, y: 0.56, width: 10.92, height: 9.88 };
   const r = Model.markRegions(11, 11, ink, true);
-  // The split column falls in the gap between the buds (332..375 of 832 units).
+  // The split column is the one in the gap between the buds (332..375 of
+  // 832 units: 4.40..4.96 here), not the middle (6).
   assertEquals(r.left.x, 0);
-  assertEquals(r.right.x, r.left.width);
-  const gapStart = ink.x + ink.width * 332 / 832;
-  const gapEnd = ink.x + ink.width * 375 / 832;
-  assertEquals(Math.abs(r.right.x - (gapStart + gapEnd) / 2) <= 0.5, true);
+  assertEquals(r.right.x, 5);
   assertEquals(r.left.width + r.right.width, 11);
   // Rows are the ink's rows, whole pixels, so one row of fill is one row of ink.
   assertEquals({ y: r.left.y, h: r.left.height }, { y: 1, h: 9 });
   assertEquals({ y: r.right.y, h: r.right.height }, { y: 1, h: 9 });
-  // A larger mark (the panel header) keeps the same proportions.
-  const big = Model.markRegions(20, 20, { x: 0.08, y: 1.02, width: 19.84, height: 17.88 }, true);
+  // The panel header: 20 px, the glyph at 23 px, ink as measured. The ink's
+  // last row (18) holds only the stems' anti-aliased tips, so the floor of the
+  // ink's bottom is its last solid row, and 1% lights ink rather than a ghost.
+  const big = Model.markRegions(20, 20, { x: 0.34, y: 1.26, width: 19.32, height: 17.48 }, true);
   assertEquals(big.right.x, 9);
-  assertEquals({ y: big.left.y, h: big.left.height }, { y: 1, h: 18 });
+  assertEquals({ y: big.left.y, h: big.left.height }, { y: 1, h: 17 });
+});
+
+Deno.test("markRegions: an ink box that measured empty falls back to the half split", () => {
+  assertEquals(Model.markRegions(11, 11, { x: 0, y: 0, width: 0, height: 0 }, true),
+               Model.markRegions(11, 11, { x: 0, y: 0, width: 11, height: 11 }, false));
 });
 
 Deno.test("markLevels: what fills each half of the mark", () => {

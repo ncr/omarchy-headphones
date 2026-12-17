@@ -1172,7 +1172,8 @@ Panel {
       // and "no reading" draw nothing. The top has the mirror rule: a single dim
       // row at the crown of the band does not read as "nearly full", it reads
       // as the outline being broken, so anything short by less than two rows
-      // draws full — at 13 pixels that is roughly 90% and up.
+      // draws full — at the default bar size that is from about 84% on the nine
+      // ink rows of the earbuds and 86% on the eleven rows of the headphones.
       //
       // The rows are counted in the region (for earbuds, the glyph's ink rows),
       // and the window then runs on to the bottom of the mark, so the ink's last,
@@ -1210,7 +1211,8 @@ Panel {
     property int leftLevel: -1
     property int rightLevel: -1
     property color tint: root.barForeground
-    // Handed in by the header: inside its Component `root` is not this panel.
+    // Handed in by the header, which republishes what it reads: inside its
+    // Component the name `root` may resolve to PanelHero rather than this panel.
     property var layers: root.markLayers
     // The two halves, in whole pixels: down the middle for headphones, in the
     // gap between the buds and over the ink's rows for earbuds.
@@ -1256,9 +1258,10 @@ Panel {
   // One device's place in the bar: the button that opens its popup, with its
   // mark drawn over it.
   //
-  // The bar icon is the meter: a dim headphones glyph with a bright copy of
-  // itself filling from the bottom, clipped down the middle so the left half
-  // carries the left earbud and the right half the right one. A headset with
+  // The bar icon is the meter (MeterMark): a dim copy of the device's mark with
+  // a bright copy filling from the bottom, clipped so the left half carries the
+  // left earbud and the right half the right one — down the middle of the
+  // headphones, in the gap between the buds of the earbuds glyph. A headset with
   // one battery fills both halves from that one figure. Drawn this way
   // because a device has to fit the width of one bar icon — a vertical bar gives
   // it a single square, and "90%" does not fit in a square. Exact numbers live

@@ -283,14 +283,20 @@ function lowestBud(left, right) {
 // level that fills one row fills one row of ink; `ink` is the glyph's ink box
 // in the mark's coordinates ({x, y, width, height}).
 function markRegions(width, height, ink, earbuds) {
-  if (!earbuds) {
+  // A glyph whose ink measured empty gets the plain half split, not a region
+  // of no rows that the meter's full rule would draw as full at any level.
+  if (!earbuds || !ink || !(ink.width > 0 && ink.height > 0)) {
     var half = Math.round(width / 2)
     return { left: { x: 0, y: 0, width: half, height: height },
              right: { x: half, y: 0, width: width - half, height: height } }
   }
   var split = Math.round(ink.x + ink.width * EARBUDS_GAP)
   var top = Math.round(ink.y)
-  var rows = Math.round(ink.y + ink.height) - top
+  // Floor, not round: the ink's last row is only the stems' anti-aliased tips
+  // (the box is measured at 100 px and scaled, the baseline snaps), and a
+  // one-row floor that lands there lights nothing anyone can see. The fill
+  // window still runs on to the mark's bottom, so that row lights with the rest.
+  var rows = Math.floor(ink.y + ink.height) - top
   return { left: { x: 0, y: top, width: split, height: rows },
            right: { x: split, y: top, width: width - split, height: rows } }
 }
