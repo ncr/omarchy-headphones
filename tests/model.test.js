@@ -384,6 +384,17 @@ Deno.test("the earbuds mark is the Material earbuds glyph", () => {
   assertEquals(Model.EARBUDS_GLYPH, "\u{f184f}");
 });
 
+Deno.test("markLevels: what fills each half of the mark", () => {
+  // A headset's one battery fills both halves.
+  assertEquals(Model.markLevels(60, false, -1, -1, 50), { left: 60, right: 60 });
+  // A pair: each half its own bud, a bud with no reading left dim.
+  assertEquals(Model.markLevels(-1, true, 40, 75, 50), { left: 40, right: 75 });
+  assertEquals(Model.markLevels(-1, true, 40, -1, 50), { left: 40, right: -1 });
+  // Nothing per bud yet: BlueZ's single figure, both halves.
+  assertEquals(Model.markLevels(-1, false, -1, -1, 50), { left: 50, right: 50 });
+  assertEquals(Model.markLevels(-1, false, -1, -1, -1), { left: -1, right: -1 });
+});
+
 Deno.test("markLayers: the meter by default, one solid mark when asked", () => {
   assertEquals(Model.markLayers(false), { dimOpacity: 0.5, fill: true });
   assertEquals(Model.markLayers(true), { dimOpacity: 1, fill: false });

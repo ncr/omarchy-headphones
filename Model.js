@@ -272,6 +272,16 @@ function lowestBud(left, right) {
   return -1
 }
 
+// What fills each half of the mark: a headset's one battery both halves, a
+// pair each half its own earbud (-1, a bud saying nothing, stays dim), and
+// BlueZ's single figure both halves until the earbuds have reported. The bar
+// mark and the panel's header draw the same thing from the same rule.
+function markLevels(singleLevel, perBud, left, right, bluez) {
+  if (singleLevel >= 0) return { left: singleLevel, right: singleLevel }
+  if (perBud) return { left: left, right: right }
+  return { left: bluez, right: bluez }
+}
+
 // How the bar mark is layered. The meter: a dim copy of the mark is the outline,
 // and a bright copy fills each half from the bottom with its earbud's level.
 // Solid (the solidIcon setting): the one mark, whole, in its tint, so the
