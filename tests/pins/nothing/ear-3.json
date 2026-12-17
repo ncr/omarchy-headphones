@@ -3,7 +3,7 @@
   "owner": "lcd1232",
   "bridge": "nothing-bridge",
   "capture": "docs/captures/nothing-ear-3.txt",
-  "notes": "NT Link on RFCOMM channel 15, answered on the first attempt (16 and 28 not tried). Earbuds shape: left and right, plus the case while a bud sits in the open case. Noise control answers in the six-byte form 01 <mode> 00 02 <level> 00 and announces every change as 03 e0 01 <mode> 00 before the ack. The low-latency ack 40 70 has an empty payload. Every mode, ANC level, low latency on/off and the case open/closed sequence are taken from the owner's capture, firmware 1.0.1.68.",
+  "notes": "NT Link on RFCOMM channel 15, answered on the first attempt (16 and 28 not tried). Earbuds shape: left and right, plus the case while a bud sits in the open case. Noise control answers in the six-byte form 01 <mode> 00 02 <level> 00 and announces every change as E0 03 with 01 <mode> 00, before the ack. The low-latency ack 70 40 has an empty payload. Every mode, ANC level, low latency on/off and the case open/closed sequence are taken from the owner's capture, device info 1.0.1.68.",
   "session": {},
   "steps": [
     {

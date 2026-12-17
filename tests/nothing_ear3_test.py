@@ -91,7 +91,7 @@ class Ear3CaptureReplay(unittest.TestCase):
         self.assertEqual(buffer, b"")
 
     def test_ear3_noise_controls_in_the_devices_own_order(self):
-        # The buds announce the change (03 e0), then ack (0f 70); the
+        # The buds announce the change (E0 03), then ack (70 0F); the
         # read-back answer repeats the state and must not print it twice.
         self.start_in_transparency()
         cases = [
@@ -111,7 +111,9 @@ class Ear3CaptureReplay(unittest.TestCase):
                 self.assertIn(sent, outgoing())
                 self.assertEqual(sent[3:5], bytes((0x0f, 0xf0)))
                 self.assertEqual(sent[8:-2], bytes.fromhex(payload))
+                self.assertEqual(len(self.lines), before)  # sending alone shows nothing
                 self.feed(rx_ear3(0x03, 0xe0, payload))
+                self.device.readback_at = None  # so only the ack can schedule it
                 self.feed(rx_ear3(0x0f, 0x70, "00"))
                 self.assertIsNotNone(self.device.readback_at)
                 self.device.readback()
@@ -133,6 +135,7 @@ class Ear3CaptureReplay(unittest.TestCase):
                 self.assertIn(sent, outgoing())
                 self.assertEqual(sent[3:5], bytes((0x40, 0xf0)))
                 self.assertEqual(sent[8:-2], bytes.fromhex(byte))
+                self.device.readback_at = None  # so only the ack can schedule it
                 self.feed(rx_ear3(0x40, 0x70, ""))  # the Ear (3) ack has no payload
                 self.assertEqual(len(self.lines), before)
                 self.assertIsNotNone(self.device.readback_at)
@@ -166,7 +169,7 @@ class Ear3CaptureReplay(unittest.TestCase):
     def test_ear3_unknown_reports_change_nothing(self):
         self.start_in_transparency()
         count = len(self.lines)
-        # 02 e0 (per-part status) and 0e e0 (the address, reversed) arrive
+        # E0 02 (per-part status) and E0 0E (the address, reversed) arrive
         # around the case; the bridge does not parse either.
         self.feed(rx_ear3(0x02, 0xe0, "03 02 81 03 84 04 01"),
                   rx_ear3(0x02, 0xe0, "03 02 02 03 84 04 01"),

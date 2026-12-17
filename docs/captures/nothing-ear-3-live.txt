@@ -6,9 +6,10 @@ Source: owner live check through the installed plugin over IPC
   (this branch), BlueZ 5.88, firmware 1.0.1.68. Each write is followed, two
   seconds later, by what the plugin reported; the initial mode, ANC strength
   and low latency are restored on exit and read back. The reconnect step is a
-  `bluetoothctl disconnect` / `connect` of the buds; the follower clears its
-  noise-control state on disconnect, so the mode after reconnect is a fresh
-  report from a new bridge. Reported values only: no acoustic measurement.
+  `bluetoothctl disconnect` / `connect` of the buds (its output was not kept,
+  and the gap was not sampled); the mode read after reconnect is the plugin's
+  report about 4 s after the connect. Reported values only: no acoustic
+  measurement.
 
 16:33:43 plugin revision: 1834179
 16:33:43 status: Nothing Ear (3) · L 60% · R 55%

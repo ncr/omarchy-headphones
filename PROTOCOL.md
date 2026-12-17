@@ -1455,14 +1455,15 @@ screenshot). Where the three differ, both readings are handled below.
 ```
 aeac4a03-dff5-498f-843a-34487cf133eb   NT Link   <- Ear (a) on channel 15; the Ear (2), Ear,
                                                     Ear (stick) and Headphone (1) speak the same
-                                                    protocol, CMF Headphone Pro on 28, and
-                                                    CMF Buds 2 on 16
+                                                    protocol, Ear (3) on 15, CMF Headphone Pro
+                                                    on 28, and CMF Buds 2 on 16
 ```
 
 **Opening it.** The bridge opens an `AF_BLUETOOTH` / `BTPROTO_RFCOMM`
 socket directly. Its optional second argument is the name reported by the
 headset, already available to the follower. `MODELS` selects the channel
-before any connect: known legacy Nothing models retain 15 on every retry;
+before any connect: known legacy Nothing models and the Ear (3) retain 15 on
+every retry;
 CMF Headphone Pro uses 28, and CMF Buds 2 uses 16. An unknown name gets `(15, 28)` discovery, while
 an absent name retains the old channel-15-only call. Matching ignores case,
 outer whitespace and the optional Nothing brand prefix; it does not use a
@@ -1637,8 +1638,8 @@ Channels 15 and 28 are refused; channel 16 connects and speaks the Nothing NT Li
 
 ### Nothing Ear (3) — RFCOMM channel 15
 
-Read off the hardware by [@lcd1232](https://github.com/lcd1232), firmware
-`1.0.1.68` on both buds and the case, BlueZ 5.88: one continuous session that
+Read off the hardware by [@lcd1232](https://github.com/lcd1232) (device info
+reports `1.0.1.68` for all three parts), BlueZ 5.88: one continuous session that
 set every mode, ANC strength and the low-latency switch with a read-back after
 each, then a touch window, the left bud into the open case, the lid closed, the
 bud back in the ear, and a restore verified by read-back. Capture:
@@ -1649,11 +1650,13 @@ Same protocol as the other earbuds; what this model showed:
 - **Channel 15**, answered on the first connect (16 and 28 were not tried). The
   SDP record lists the shared NT Link UUID among 13; the reported name
   `Nothing Ear (3)` selects its channel-15 row.
-- **Device info** (`40 06`): ASCII lines `<part>,<field>,<value>` separated by
-  `0a`, for parts `2`, `3` and `4` — the battery components: `2,2,1.0.1.68`
-  (firmware), `2,4,<serial>`, then a closing `3,6,92EE6CEEBE2C`, the classic
-  address byte-reversed. The serial is redacted in the capture; the bridge does
-  not read the frame.
+- **Device info** (`40 06`): a leading `09`, then ASCII lines
+  `<part>,<field>,<value>` separated by `0a`, for parts `2`, `3` and `4` (the
+  same ids as the battery components): `2,1,` (empty), `2,2,1.0.1.68`,
+  `2,4,<serial>`, the same three for `3` and `4`, then a closing
+  `3,6,92EE6CEEBE2C` — the classic address, byte-reversed. Reading field `2` as
+  firmware is by analogy with the CMF captures. The serial is redacted in the
+  capture; the bridge does not read the frame.
 - **Battery** (`40 07` / `E0 01`): in the ears, `02 02 3c 03 3c` (left and right
   60%). With the left bud in the open case, an `E0 01` announcement and the next
   `40 07` answer add component `04`: `03 02 3c 03 3c 04 50`, case 80%. With the
@@ -1680,12 +1683,17 @@ Same protocol as the other earbuds; what this model showed:
 - The `29` codec flag answered `00` and is left alone.
 - **Through the widget** ([`docs/captures/nothing-ear-3-live.txt`](docs/captures/nothing-ear-3-live.txt)):
   every mode, strength and the latency switch set over IPC came back as
-  requested; after a `bluetoothctl` disconnect and connect, a fresh bridge
-  reported the mode that was set before. The set also serves the Fast Pair
-  Message Stream, so the widget's battery figures come from there while it is
-  up.
-- **Untested**: charging (no charging bit was seen), multipoint isolation, and
-  the acoustic effect of each mode.
+  requested. After a `bluetoothctl` disconnect and connect the widget reported
+  `ambient` again about 4 s after the connect; the follower clears its
+  noise-control state on disconnect (`DeviceFollower.qml`), but the run did not
+  sample the gap, and `ambient` with `adaptive` was also the state the session
+  started in. The set also serves the Fast Pair Message Stream, so the widget's
+  battery figures come from there while it is up.
+- **Untested**: charging (no charging bit was seen); reconnect through suspend
+  and resume, or through the case with the lid closed (only the `bluetoothctl`
+  reconnect above was run); the Ear (3)'s Fast Pair battery frames, which were
+  neither captured nor replayed through `gfps-reader`; two headsets followed at
+  once (peer isolation); multipoint; and the acoustic effect of each mode.
 
 ### The probe
 

@@ -7,8 +7,8 @@ Source: one continuous NT Link session on RFCOMM channel 15, using the framing
   level / low-latency set with a read-back after each, a touch window
   (pinch-and-hold on a bud), the left bud into the case with the lid open,
   the lid closed, the bud back in the ear, and the initial state restored in
-  a finally and verified by read-back. Device-info reports firmware 1.0.1.68
-  for both buds and the case.
+  a finally and verified by read-back. Device-info reports 1.0.1.68 in field
+  2 for parts 2, 3 and 4 (the ids of the left, right and case batteries).
 PROMPT lines are the on-screen prompts the owner followed. A "read back" line
   carries the time its step started, not the time it was printed.
 The device serial in the 06 device-info payload (ascii 'SH...', three times)
