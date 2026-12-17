@@ -184,7 +184,7 @@ Headphones not on the list? [Add yours](#add-your-own-headphones).
   over-ear headphones.
 - **The bar icon is the meter** — earbuds are drawn as a pair, a headset as
   headphones, filling up as they charge. Readable from the bar without opening
-  anything.
+  anything. Or, with `solidIcon`, one colour: the bar's own, red when low.
 - **Noise control** — Off / ANC / Ambient / TalkThru, from the panel or a key.
   JBL, Sony, Samsung, Nothing / CMF, Soundcore, Xiaomi Buds 5 Pro, Redmi Buds 5 and 3 Pro, OPPO Enco Air3 Pro,
   EarFun Air Pro 4, Bose QC45, QC35 and QuietComfort Headphones today; built to learn
@@ -408,6 +408,7 @@ and booleans), or the widget's entry in `~/.config/omarchy/shell.json`.
 | `useModeControl`       | `true`  | The mode row (noise control) and the link behind it.                                                                           |
 | `lowBatteryThreshold`  | `20`    | Urgent icon and notification from here down (5-50).                                                                      |
 | `showPercentage`       | `false` | A written percentage instead of the drawn meter; costs a bar slot.                                                       |
+| `solidIcon`            | `false` | The whole icon in one colour (red when low, dim when away) instead of the fill meter.                                     |
 | `hideWhenDisconnected` | `true`  | Drop the widget while nothing is connected.                                                                              |
 | `notifyLowBattery`     | `true`  | Send the notification.                                                                                                   |
 | `pauseMediaOnDisconnect` | `true` | Pause playing media players when a device disconnects or comes off the ears, and resume the same players when it goes back on. |

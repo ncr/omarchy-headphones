@@ -56,6 +56,7 @@
       "deviceMatch": "",
       "lowBatteryThreshold": 20,
       "showPercentage": false,
+      "solidIcon": false,
       "hideWhenDisconnected": true,
       "notifyLowBattery": true,
       "useFastPair": true,
@@ -99,6 +100,13 @@
         "label": "Show a percentage instead of the drawn meters",
         "defaultValue": false,
         "description": "On: the lower earbud's percentage next to the glyph, taking a second bar slot. Off: the levels fill the two halves of one drawn mark. A vertical bar always draws the mark."
+      },
+      {
+        "key": "solidIcon",
+        "type": "boolean",
+        "label": "Solid icon instead of the battery meter",
+        "defaultValue": false,
+        "description": "On: the whole icon in the bar colour, red at the low battery threshold, dim while disconnected. Off: the levels fill the two halves of the mark."
       },
       {
         "key": "hideWhenDisconnected",

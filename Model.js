@@ -14,6 +14,10 @@ var CHARGING_GLYPHS = [
 
 var HEADPHONES_GLYPH = "\u{f02cb}"
 
+// The bar's mark for a set with a left and a right earbud: Material Design
+// Icons' earbuds, from the bar's own font like the glyphs above.
+var EARBUDS_GLYPH = "\u{f184f}"
+
 // battery-unknown, a battery with a question mark. Not battery-alert, which is a
 // battery with an exclamation mark and says "act on this"; a component that has
 // stopped reporting is unknown, not urgent. Not the empty outline either, which
@@ -266,6 +270,15 @@ function lowestBud(left, right) {
   if (left >= 0) return left
   if (right >= 0) return right
   return -1
+}
+
+// How the bar mark is layered. The meter: a dim copy of the mark is the outline,
+// and a bright copy fills each half from the bottom with its earbud's level.
+// Solid (the solidIcon setting): the one mark, whole, in its tint, so the
+// colour alone says "fine", "low" or "away". Only a real true switches; the
+// setting is coerced with asBool before it gets here.
+function markLayers(solid) {
+  return solid === true ? { dimOpacity: 1, fill: false } : { dimOpacity: 0.5, fill: true }
 }
 
 function barText(level, showPercentage) {

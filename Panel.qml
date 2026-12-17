@@ -41,6 +41,9 @@ Panel {
   readonly property int lowThreshold: Math.max(5, Math.min(50,
     Model.asInt(setting("lowBatteryThreshold", 20), 20)))
   readonly property bool showPercentage: Model.asBool(setting("showPercentage", false), false)
+  // The bar mark whole in its tint instead of the battery meter (Model.markLayers).
+  readonly property bool solidIcon: Model.asBool(setting("solidIcon", false), false)
+  readonly property var markLayers: Model.markLayers(solidIcon)
   readonly property bool hideWhenDisconnected: Model.asBool(setting("hideWhenDisconnected", true), true)
   readonly property bool notifyLowBattery: Model.asBool(setting("notifyLowBattery", true), true)
   readonly property bool useFastPair: Model.asBool(setting("useFastPair", true), true)
@@ -1088,46 +1091,40 @@ Panel {
   // One half of the mark, filled from the bottom by one battery. The region is a rectangle in the mark's own coordinates; the
   // bright copy of the whole mark is drawn through it, clipped to the fraction
   // its level says.
-  // A pair of earbuds, for devices that report a left and a right: two
-  // capsules with a stem each, the stems inward-down the way a pair sits in
-  // its case — drawn the same way as the headphones mark, so the ink spans the
-  // whole square and a fraction of the item is that fraction of the mark.
-  component EarbudsMark: Item {
+  // A pair of earbuds, for devices that report a left and a right: Material
+  // Design Icons' earbuds glyph (Model.EARBUDS_GLYPH) from the bar's own font,
+  // like every other icon in the bar. It is fitted to the item's square and
+  // centred on its ink rather than on the font's line box, so the meter's halves
+  // and fill fractions are halves and fractions of the drawn glyph.
+  component EarbudsGlyph: Item {
     id: buds
     property color tint: root.barForeground
 
-    readonly property real bodyW: Math.max(3, Math.round(width * 0.36))
-    readonly property real bodyH: Math.max(5, Math.round(height * 0.64))
-    readonly property real stemW: Math.max(1, Math.round(width * 0.16))
-    readonly property real inset: Math.round(width * 0.04)
+    // The glyph's ink at a reference size; everything below scales from it.
+    TextMetrics {
+      id: ink
+      font.family: root.fontFamily
+      font.pixelSize: 100
+      text: Model.EARBUDS_GLYPH
+    }
+    readonly property rect box: ink.tightBoundingRect
+    // The largest whole pixel size whose ink still fits the square.
+    readonly property int pixelSize: box.width > 0 && box.height > 0
+      ? Math.max(1, Math.floor(100 * Math.min(width / box.width, height / box.height)))
+      : Math.max(1, Math.round(height))
+    readonly property real fit: pixelSize / 100
 
-    // Left bud: body top-left, stem hanging from its inner-bottom corner.
-    Rectangle {
-      x: buds.inset; y: 0
-      width: buds.bodyW; height: buds.bodyH
-      radius: buds.bodyW / 2
+    Text {
+      id: glyphText
+      text: Model.EARBUDS_GLYPH
+      textFormat: Text.PlainText
       color: buds.tint
-    }
-    Rectangle {
-      x: buds.inset + buds.bodyW - buds.stemW
-      y: buds.bodyH - buds.stemW
-      width: buds.stemW; height: buds.height - y
-      radius: buds.stemW / 2
-      color: buds.tint
-    }
-    // Right bud, mirrored.
-    Rectangle {
-      x: buds.width - buds.inset - buds.bodyW; y: 0
-      width: buds.bodyW; height: buds.bodyH
-      radius: buds.bodyW / 2
-      color: buds.tint
-    }
-    Rectangle {
-      x: buds.width - buds.inset - buds.bodyW
-      y: buds.bodyH - buds.stemW
-      width: buds.stemW; height: buds.height - y
-      radius: buds.stemW / 2
-      color: buds.tint
+      font.family: root.fontFamily
+      font.pixelSize: buds.pixelSize
+      // tightBoundingRect is measured from the pen position on the baseline.
+      x: (buds.width - buds.box.width * buds.fit) / 2 - buds.box.x * buds.fit
+      y: (buds.height - buds.box.height * buds.fit) / 2
+         - (glyphText.baselineOffset + buds.box.y * buds.fit)
     }
   }
 
@@ -1136,7 +1133,7 @@ Panel {
   component DeviceGlyph: Item {
     property bool earbuds: false
     property color tint: root.barForeground
-    EarbudsMark { anchors.fill: parent; visible: parent.earbuds; tint: parent.tint }
+    EarbudsGlyph { anchors.fill: parent; visible: parent.earbuds; tint: parent.tint }
     HeadphonesMark { anchors.fill: parent; visible: !parent.earbuds; tint: parent.tint }
   }
 
@@ -1346,17 +1343,21 @@ Panel {
         // Bright enough that the unfilled part of the mark reads as the rest
         // of the outline — at 91% the empty top of the band is one pixel row,
         // and at a third of the brightness it read as the mark being cut off.
-        opacity: 0.5
+        // With solidIcon it is the whole mark at full strength, and the two
+        // halves below are not drawn: the tint alone tells fine, low and away.
+        opacity: root.markLayers.dimOpacity
         layer.enabled: true
       }
 
       MarkPart {
+        visible: root.markLayers.fill
         region: Qt.rect(0, 0, Math.round(slot.markExtent / 2), slot.markExtent)
         level: slot.leftValue
         earbuds: slot.earbuds
         tint: slot.tint
       }
       MarkPart {
+        visible: root.markLayers.fill
         region: Qt.rect(Math.round(slot.markExtent / 2), 0,
                         slot.markExtent - Math.round(slot.markExtent / 2), slot.markExtent)
         level: slot.rightValue

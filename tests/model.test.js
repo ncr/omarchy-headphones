@@ -380,6 +380,18 @@ Deno.test("barText writes a percentage only when asked and known", () => {
   assertEquals(Model.percentLabel(0), "0%");
 });
 
+Deno.test("the earbuds mark is the Material earbuds glyph", () => {
+  assertEquals(Model.EARBUDS_GLYPH, "\u{f184f}");
+});
+
+Deno.test("markLayers: the meter by default, one solid mark when asked", () => {
+  assertEquals(Model.markLayers(false), { dimOpacity: 0.5, fill: true });
+  assertEquals(Model.markLayers(true), { dimOpacity: 1, fill: false });
+  // Only a real true switches; the setting is coerced with asBool first.
+  assertEquals(Model.markLayers(undefined), { dimOpacity: 0.5, fill: true });
+  assertEquals(Model.markLayers("true"), { dimOpacity: 0.5, fill: true });
+});
+
 Deno.test("mergeReaderLine keeps values the newer line omits", () => {
   const first = Model.mergeReaderLine({}, '{"stream":true,"modelId":"71f20a","left":90}');
   assertEquals(first.modelId, "71f20a");
