@@ -1042,13 +1042,13 @@ Panel {
     }
   }
 
-  // The headphones mark, drawn rather than set in a font. A font glyph cannot be
-  // filled by percentage: its metrics describe the outline, and for this Nerd
-  // Font glyph the outline runs 15px while the pixels it actually paints run
-  // 12.5, so "40%" of the metric came out looking like 30% of the drawing. Qt
-  // offers no way to ask what was rasterised. Drawn here instead, the ink spans
-  // y=0 to y=height by construction, so a fraction of the item is exactly that
-  // fraction of the mark.
+  // The headphones mark, drawn rather than set in a font. Filled against the
+  // headphones glyph's line metrics, "40%" came out looking like 30% of the
+  // drawing: the metrics run 15px where the paint runs 12.5. Drawn here, the
+  // ink spans y=0 to y=height by construction, so a fraction of the item is
+  // exactly that fraction of the mark. (The earbuds glyph below is filled
+  // against its ink box instead, TextMetrics.tightBoundingRect, through
+  // Model.markRegions.)
   component HeadphonesMark: Item {
     id: mark
     property color tint: root.barForeground
@@ -1093,16 +1093,12 @@ Panel {
     }
   }
 
-  // One half of the mark, filled from the bottom to `level`. The bright copy is
-  // pinned to the same place as the dim one underneath; the window only clips it.
-  // One half of the mark, filled from the bottom by one battery. The region is a rectangle in the mark's own coordinates; the
-  // bright copy of the whole mark is drawn through it, clipped to the fraction
-  // its level says.
   // A pair of earbuds, for devices that report a left and a right: Material
   // Design Icons' earbuds glyph (Model.EARBUDS_GLYPH) from the bar's own font,
   // like every other icon in the bar. It is fitted to the item's square and
-  // centred on its ink rather than on the font's line box, so the meter's halves
-  // and fill fractions are halves and fractions of the drawn glyph.
+  // centred on its ink rather than on the font's line box, and it publishes that
+  // ink box, so the meter can split it in the gap between the buds and count its
+  // rows over the ink (Model.markRegions).
   component EarbudsGlyph: Item {
     id: buds
     property color tint: root.barForeground
@@ -1120,6 +1116,9 @@ Panel {
       ? Math.max(1, Math.floor(100 * Math.min(width / box.width, height / box.height)))
       : Math.max(1, Math.round(height))
     readonly property real fit: pixelSize / 100
+    // Where the ink lands in this item, for the meter's regions (Model.markRegions).
+    readonly property rect inkRect: Qt.rect((width - box.width * fit) / 2, (height - box.height * fit) / 2,
+                                            box.width * fit, box.height * fit)
 
     Text {
       id: glyphText
@@ -1140,10 +1139,17 @@ Panel {
   component DeviceGlyph: Item {
     property bool earbuds: false
     property color tint: root.barForeground
-    EarbudsGlyph { anchors.fill: parent; visible: parent.earbuds; tint: parent.tint }
+    // The drawn ink's box: the glyph's for earbuds, the whole square for the
+    // headphones mark, which spans it by construction.
+    readonly property rect ink: earbuds ? budsGlyph.inkRect : Qt.rect(0, 0, width, height)
+    EarbudsGlyph { id: budsGlyph; anchors.fill: parent; visible: parent.earbuds; tint: parent.tint }
     HeadphonesMark { anchors.fill: parent; visible: !parent.earbuds; tint: parent.tint }
   }
 
+  // One half of the mark, filled from the bottom by one battery. The region is a
+  // rectangle in the mark's own coordinates (Model.markRegions); the bright copy
+  // of the whole mark is pinned to the same place as the dim one underneath and
+  // drawn through it, clipped to the fraction its level says.
   component MarkPart: Item {
     id: part
     property rect region: Qt.rect(0, 0, 0, 0)
@@ -1167,13 +1173,19 @@ Panel {
       // row at the crown of the band does not read as "nearly full", it reads
       // as the outline being broken, so anything short by less than two rows
       // draws full — at 13 pixels that is roughly 90% and up.
-      height: {
+      //
+      // The rows are counted in the region (for earbuds, the glyph's ink rows),
+      // and the window then runs on to the bottom of the mark, so the ink's last,
+      // partly covered pixel row lights with the rest; full lights the whole mark.
+      readonly property int rows: {
         if (part.level <= 0) return 0
         var rows = Math.max(1, Math.round(part.region.height * part.level / 100))
-        if (part.region.height - rows < 2) rows = part.region.height
-        return rows
+        return part.region.height - rows < 2 ? -1 : rows
       }
-      y: part.region.y + part.region.height - height
+      readonly property real fillTop: rows < 0 ? 0 : part.region.y + part.region.height - rows
+      height: part.level <= 0 ? 0 : part.height - fillTop
+      // Follows the animated height, so the window's bottom stays put.
+      y: part.height - height
 
       Behavior on height { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
 
@@ -1200,6 +1212,9 @@ Panel {
     property color tint: root.barForeground
     // Handed in by the header: inside its Component `root` is not this panel.
     property var layers: root.markLayers
+    // The two halves, in whole pixels: down the middle for headphones, in the
+    // gap between the buds and over the ink's rows for earbuds.
+    readonly property var regions: Model.markRegions(width, height, outline.ink, earbuds)
 
     // The dim copy. The headband deliberately overlaps the cups by a stroke
     // width so the join is clean, and a translucent tint would composite that
@@ -1207,6 +1222,7 @@ Panel {
     // where the arch meets each cup. Painting opaque into a layer and fading
     // the layer flattens the overlap first, so the seam disappears.
     DeviceGlyph {
+      id: outline
       anchors.fill: parent
       earbuds: meter.earbuds
       tint: meter.tint
@@ -1221,15 +1237,16 @@ Panel {
 
     MarkPart {
       visible: meter.layers.fill
-      region: Qt.rect(0, 0, Math.round(meter.width / 2), meter.height)
+      region: Qt.rect(meter.regions.left.x, meter.regions.left.y,
+                      meter.regions.left.width, meter.regions.left.height)
       level: meter.leftLevel
       earbuds: meter.earbuds
       tint: meter.tint
     }
     MarkPart {
       visible: meter.layers.fill
-      region: Qt.rect(Math.round(meter.width / 2), 0,
-                      meter.width - Math.round(meter.width / 2), meter.height)
+      region: Qt.rect(meter.regions.right.x, meter.regions.right.y,
+                      meter.regions.right.width, meter.regions.right.height)
       level: meter.rightLevel
       earbuds: meter.earbuds
       tint: meter.tint

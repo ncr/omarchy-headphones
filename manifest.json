@@ -106,7 +106,7 @@
         "type": "boolean",
         "label": "Solid icon instead of the battery meter",
         "defaultValue": false,
-        "description": "On: the whole icon in the bar colour, red at the low battery threshold, dim while disconnected. Off: the levels fill the two halves of the mark."
+        "description": "On: the whole icon in one colour instead of the battery meter — the bar's own, the theme's alert colour under the low battery threshold, dim while disconnected. Off: the levels fill the two halves of the mark. Not used while showPercentage writes the percentage on a horizontal bar."
       },
       {
         "key": "hideWhenDisconnected",

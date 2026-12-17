@@ -17,6 +17,11 @@ var HEADPHONES_GLYPH = "\u{f02cb}"
 // The bar's mark for a set with a left and a right earbud: Material Design
 // Icons' earbuds, from the bar's own font like the glyphs above.
 var EARBUDS_GLYPH = "\u{f184f}"
+// The glyph is not symmetrical: in its 832 font units of ink the left bud ends
+// at 332 and the right one starts at 375. The meter splits there, in the gap,
+// not at half the width, or a sliver of the right bud would show the left
+// bud's level.
+var EARBUDS_GAP = 353.5 / 832
 
 // battery-unknown, a battery with a question mark. Not battery-alert, which is a
 // battery with an exclamation mark and says "act on this"; a component that has
@@ -270,6 +275,24 @@ function lowestBud(left, right) {
   if (left >= 0) return left
   if (right >= 0) return right
   return -1
+}
+
+// Where the meter's two halves are, in whole pixels of a mark `width` by
+// `height`. Headphones: the square split down the middle, as it always was.
+// Earbuds: split in the glyph's gap, and only the rows its ink covers, so a
+// level that fills one row fills one row of ink; `ink` is the glyph's ink box
+// in the mark's coordinates ({x, y, width, height}).
+function markRegions(width, height, ink, earbuds) {
+  if (!earbuds) {
+    var half = Math.round(width / 2)
+    return { left: { x: 0, y: 0, width: half, height: height },
+             right: { x: half, y: 0, width: width - half, height: height } }
+  }
+  var split = Math.round(ink.x + ink.width * EARBUDS_GAP)
+  var top = Math.round(ink.y)
+  var rows = Math.round(ink.y + ink.height) - top
+  return { left: { x: 0, y: top, width: split, height: rows },
+           right: { x: split, y: top, width: width - split, height: rows } }
 }
 
 // What fills each half of the mark: a headset's one battery both halves, a
