@@ -85,6 +85,7 @@ MODELS = {
     "ear (a)": {"channels": (15,)},
     "ear": {"channels": (15,)},
     "ear (2)": {"channels": (15,)},
+    "ear (3)": {"channels": (15,)},
     "ear (stick)": {"channels": (15,)},
     "headphone (1)": {"channels": (15,)},
     "cmf headphone pro": {"channels": (28,)},

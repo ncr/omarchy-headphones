@@ -1,0 +1,150 @@
+Owner: lcd1232
+Model: Nothing Ear (3)
+Date: 2026-12-17
+Source: one continuous NT Link session on RFCOMM channel 15, using the framing
+  and printing of tools/nothing_probe.py: channel search 15, 16, 28 (stopped
+  at 15, which answered on the first attempt), initial read, every mode / ANC
+  level / low-latency set with a read-back after each, a touch window
+  (pinch-and-hold on a bud), the left bud into the case with the lid open,
+  the lid closed, the bud back in the ear, and the initial state restored in
+  a finally and verified by read-back. Device-info reports firmware 1.0.1.68
+  for both buds and the case.
+PROMPT lines are the on-screen prompts the owner followed. A "read back" line
+  carries the time its step started, not the time it was printed.
+The device serial in the 06 device-info payload (ascii 'SH...', three times)
+  is replaced with x's and the frame's CRC is dropped; it is not a frame the
+  bridge parses. Every other byte is verbatim. Timestamps are the session's
+  own elapsed clock, kept for ordering, not a timing model.
+
+### CHANNELS
+  1.44s connected to channel 15
+  1.44s -> device-info    get    55 60 01 06 c0 00 00 01 91 1f
+  1.51s <- device-info    answer 55 60 01 06 40 87 00 01 09 32 2c 31 2c 0a 32 2c 32 2c 31 2e 30 2e 31 2e 36 38 0a 32 2c 34 2c 78 78 78 78 78 78 78 78 78 78 78 78 78 78 78 78 0a 33 2c 31 2c 0a 33 2c 32 2c 31 2e 30 2e 31 2e 36 38 0a 33 2c 34 2c 78 78 78 78 78 78 78 78 78 78 78 78 78 78 78 78 0a 34 2c 31 2c 0a 34 2c 32 2c 31 2e 30 2e 31 2e 36 38 0a 34 2c 34 2c 78 78 78 78 78 78 78 78 78 78 78 78 78 78 78 78 0a 33 2c 36 2c 39 32 45 45 36 43 45 45 42 45 32 43 0a
+
+### INITIAL STATE
+  3.44s -> battery        get    55 60 01 07 c0 00 00 01 ac df
+  3.44s -> anc            get    55 60 01 1e c0 00 00 01 b1 1d
+  3.44s -> latency        get    55 60 01 41 c0 00 00 01 25 10
+  3.44s -> codec-flag     get    55 60 01 29 c0 00 00 01 44 d9
+  3.48s <- battery        answer 55 60 01 07 40 05 00 01 02 02 3c 03 3c b2 a0   left 60%, right 60%
+  3.52s <- anc            answer 55 60 01 1e 40 06 00 01 01 07 00 02 04 00 cc ba   mode transparency
+  3.53s <- latency        answer 55 60 01 41 40 01 00 01 02 50 38   low latency off
+  3.53s <- codec-flag     answer 55 60 01 29 40 01 00 01 00 d9 11   codec flag 0
+  6.45s initial: mode transparency, latency off
+
+### SET ANC -> off
+  6.45s -> anc-set        set    55 60 01 0f f0 03 00 01 01 05 00 fb 17
+  6.48s <- anc-event      event  55 60 01 03 e0 03 00 00 01 05 00 eb 7f   mode off
+  6.48s <- anc-set        ack    55 60 01 0f 70 01 00 01 00 9e 13
+  7.45s -> anc            get    55 60 01 1e c0 00 00 01 b1 1d
+  7.48s <- anc            answer 55 60 01 1e 40 06 00 01 01 05 00 02 04 00 b5 7a   mode off
+  6.45s read back: off
+
+### SET ANC -> transparency
+  9.45s -> anc-set        set    55 60 01 0f f0 03 00 01 01 07 00 fa 77
+  9.48s <- anc-event      event  55 60 01 03 e0 03 00 00 01 07 00 ea 1f   mode transparency
+  9.48s <- anc-set        ack    55 60 01 0f 70 01 00 01 00 9e 13
+ 10.45s -> anc            get    55 60 01 1e c0 00 00 01 b1 1d
+ 10.48s <- anc            answer 55 60 01 1e 40 06 00 01 01 07 00 02 04 00 cc ba   mode transparency
+  9.45s read back: transparency
+
+### SET ANC -> low
+ 12.45s -> anc-set        set    55 60 01 0f f0 03 00 01 01 03 00 f8 b7
+ 12.50s <- anc-event      event  55 60 01 03 e0 03 00 00 01 03 00 e8 df   mode low
+ 12.50s <- anc-set        ack    55 60 01 0f 70 01 00 01 00 9e 13
+ 13.46s -> anc            get    55 60 01 1e c0 00 00 01 b1 1d
+ 13.48s <- anc            answer 55 60 01 1e 40 06 00 01 01 03 00 02 03 00 3f 4a   mode low
+ 12.45s read back: low
+
+### SET ANC -> mid
+ 15.46s -> anc-set        set    55 60 01 0f f0 03 00 01 01 02 00 f9 27
+ 15.48s <- anc-event      event  55 60 01 03 e0 03 00 00 01 02 00 e9 4f   mode mid
+ 15.48s <- anc-set        ack    55 60 01 0f 70 01 00 01 00 9e 13
+ 16.46s -> anc            get    55 60 01 1e c0 00 00 01 b1 1d
+ 16.49s <- anc            answer 55 60 01 1e 40 06 00 01 01 02 00 02 02 00 03 1a   mode mid
+ 15.46s read back: mid
+
+### SET ANC -> high
+ 18.46s -> anc-set        set    55 60 01 0f f0 03 00 01 01 01 00 f9 d7
+ 18.51s <- anc-event      event  55 60 01 03 e0 03 00 00 01 01 00 e9 bf   mode high
+ 18.51s <- anc-set        ack    55 60 01 0f 70 01 00 01 00 9e 13
+ 19.46s -> anc            get    55 60 01 1e c0 00 00 01 b1 1d
+ 19.50s <- anc            answer 55 60 01 1e 40 06 00 01 01 01 00 02 01 00 47 ea   mode high
+ 18.46s read back: high
+
+### SET ANC -> adaptive
+ 21.46s -> anc-set        set    55 60 01 0f f0 03 00 01 01 04 00 fa 87
+ 21.51s <- anc-event      event  55 60 01 03 e0 03 00 00 01 04 00 ea ef   mode adaptive
+ 21.51s <- anc-set        ack    55 60 01 0f 70 01 00 01 00 9e 13
+ 22.47s -> anc            get    55 60 01 1e c0 00 00 01 b1 1d
+ 22.50s <- anc            answer 55 60 01 1e 40 06 00 01 01 04 00 02 04 00 88 ba   mode adaptive
+ 21.46s read back: adaptive
+
+### SET LATENCY -> on
+ 24.47s -> latency-set    set    55 60 01 40 f0 01 00 01 01 50 32
+ 24.52s <- latency-set    ack    55 60 01 40 70 00 00 01 3e 10
+ 25.47s -> latency        get    55 60 01 41 c0 00 00 01 25 10
+ 25.53s <- latency        answer 55 60 01 41 40 01 00 01 01 10 39   low latency on
+ 24.47s read back: on
+
+### SET LATENCY -> off
+ 27.47s -> latency-set    set    55 60 01 40 f0 01 00 01 02 10 33
+ 27.51s <- latency-set    ack    55 60 01 40 70 00 00 01 3e 10
+ 28.48s -> latency        get    55 60 01 41 c0 00 00 01 25 10
+ 28.50s <- latency        answer 55 60 01 41 40 01 00 01 02 50 38   low latency off
+ 27.47s read back: off
+
+### TOUCH WINDOW
+ 30.48s PROMPT: Get ready, in 5 s: pinch-and-hold a bud a few times to change the noise mode
+ 35.49s PROMPT: NOW (25 s): pinch-and-hold a bud a few times to change the noise mode
+ 39.81s <- anc-event      event  55 60 01 03 e0 03 00 00 01 07 00 ea 1f   mode transparency
+ 42.69s <- anc-event      event  55 60 01 03 e0 03 00 00 01 04 00 ea ef   mode adaptive
+ 45.57s <- anc-event      event  55 60 01 03 e0 03 00 00 01 07 00 ea 1f   mode transparency
+
+### CASE OPEN
+ 60.52s PROMPT: Get ready, in 5 s: put the LEFT bud in the case and keep the lid OPEN
+ 65.53s PROMPT: NOW (25 s): put the LEFT bud in the case and keep the lid OPEN
+ 69.57s <- anc-event      event  55 60 01 03 e0 03 00 00 01 01 00 e9 bf   mode high
+ 71.97s <- 0x02           event  55 60 01 02 e0 07 00 00 03 02 81 03 84 04 01 25 2e
+ 71.97s <- battery-event  event  55 60 01 01 e0 07 00 00 03 02 3c 03 3c 04 50 0c e8   left 60%, right 60%, case 80%
+ 72.45s <- anc-event      event  55 60 01 03 e0 03 00 00 01 01 00 e9 bf   mode high
+ 90.55s -> battery        get    55 60 01 07 c0 00 00 01 ac df
+ 90.58s <- battery        answer 55 60 01 07 40 07 00 01 03 02 3c 03 3c 04 50 c7 2e   left 60%, right 60%, case 80%
+
+### CASE CLOSED
+ 92.56s PROMPT: Get ready, in 5 s: CLOSE the lid with the left bud inside
+ 97.57s PROMPT: NOW (15 s): CLOSE the lid with the left bud inside
+100.77s <- anc-event      event  55 60 01 03 e0 03 00 00 01 01 00 e9 bf   mode high
+106.53s <- 0x0e           event  55 60 01 0e e0 08 00 00 00 92 ee 6c ee be 2c 01 23 e4
+106.53s <- battery-event  event  55 60 01 01 e0 03 00 00 01 03 3c 69 17   right 60%
+106.54s <- 0x02           event  55 60 01 02 e0 07 00 00 03 02 02 03 84 04 01 60 f0
+112.58s -> battery        get    55 60 01 07 c0 00 00 01 ac df
+112.79s <- battery        answer 55 60 01 07 40 03 00 01 01 03 3c 48 cb   right 60%
+
+### BUD BACK
+114.58s PROMPT: Get ready, in 5 s: open the case and put the left bud back in your ear
+119.60s PROMPT: NOW (20 s): open the case and put the left bud back in your ear
+123.81s <- 0x02           event  55 60 01 02 e0 07 00 00 03 02 82 03 84 04 01 61 2e
+123.81s <- 0x02           event  55 60 01 02 e0 07 00 00 03 02 81 03 84 04 01 25 2e
+123.85s <- battery-event  event  55 60 01 01 e0 03 00 00 01 03 3c 69 17   right 60%
+123.88s <- battery-event  event  55 60 01 01 e0 07 00 00 03 02 3c 03 3c 04 50 0c e8   left 60%, right 60%, case 80%
+123.89s <- 0x02           event  55 60 01 02 e0 07 00 00 03 02 82 03 84 04 01 61 2e
+123.93s <- battery-event  event  55 60 01 01 e0 05 00 00 02 02 3c 03 3c ab 69   left 60%, right 60%
+123.93s <- battery-event  event  55 60 01 01 e0 05 00 00 02 02 3c 03 3c ab 69   left 60%, right 60%
+123.93s <- anc-event      event  55 60 01 03 e0 03 00 00 01 01 00 e9 bf   mode high
+124.29s <- anc-event      event  55 60 01 03 e0 03 00 00 01 01 00 e9 bf   mode high
+125.99s <- anc-event      event  55 60 01 03 e0 03 00 00 01 07 00 ea 1f   mode transparency
+139.62s -> battery        get    55 60 01 07 c0 00 00 01 ac df
+139.65s <- battery-event  event  55 60 01 01 e0 05 00 00 02 02 3c 03 37 ea ae   left 60%, right 55%
+139.68s <- battery        answer 55 60 01 07 40 05 00 01 02 02 3c 03 37 f3 67   left 60%, right 55%
+
+### RESTORE
+141.62s -> anc-set        set    55 60 01 0f f0 03 00 01 01 07 00 fa 77
+141.65s <- anc-set        ack    55 60 01 0f 70 01 00 01 00 9e 13
+142.62s -> anc            get    55 60 01 1e c0 00 00 01 b1 1d
+142.66s <- anc            answer 55 60 01 1e 40 06 00 01 01 07 00 02 01 00 cf ea   mode transparency
+144.63s -> latency-set    set    55 60 01 40 f0 01 00 01 02 10 33
+144.67s <- latency-set    ack    55 60 01 40 70 00 00 01 3e 10
+145.63s -> latency        get    55 60 01 41 c0 00 00 01 25 10
+145.65s <- latency        answer 55 60 01 41 40 01 00 01 02 50 38   low latency off
+147.63s RESTORE OK: mode transparency, latency off

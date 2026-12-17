@@ -1635,6 +1635,52 @@ Channels 15 and 28 are refused; channel 16 connects and speaks the Nothing NT Li
 - **Reconnect & mode-control**: turning `useModeControl` off terminates `nothing-bridge` and frees RFCOMM channel 16; turning it on reconnects within ~2 seconds and restores state. Bridge process termination triggers clean recovery and reconnect in `DeviceFollower.qml`.
 - **Unavailable & untested**: continuous ambient dial (`ambientLevel` unsupported, discrete mode only), in-ear wear detection (`worn` unsupported on this channel), charging state bits (buds were 100%), multipoint dual-connection isolation, and acoustic tuning remain unobserved/untested on hardware.
 
+### Nothing Ear (3) — RFCOMM channel 15
+
+Read off the hardware by [@lcd1232](https://github.com/lcd1232), firmware
+`1.0.1.68` on both buds and the case, BlueZ 5.88: one continuous session that
+set every mode, ANC strength and the low-latency switch with a read-back after
+each, then a touch window, the left bud into the open case, the lid closed, the
+bud back in the ear, and a restore verified by read-back. Capture:
+[`docs/captures/nothing-ear-3.txt`](docs/captures/nothing-ear-3.txt), SDP record:
+[`docs/captures/nothing-ear-3-bluetoothctl.txt`](docs/captures/nothing-ear-3-bluetoothctl.txt).
+Same protocol as the other earbuds; what this model showed:
+
+- **Channel 15**, answered on the first connect (16 and 28 were not tried). The
+  SDP record lists the shared NT Link UUID among 13; the reported name
+  `Nothing Ear (3)` selects its channel-15 row.
+- **Device info** (`40 06`): ASCII lines `<part>,<field>,<value>` separated by
+  `0a`, for parts `2`, `3` and `4` — the battery components: `2,2,1.0.1.68`
+  (firmware), `2,4,<serial>`, then a closing `3,6,92EE6CEEBE2C`, the classic
+  address byte-reversed. The serial is redacted in the capture; the bridge does
+  not read the frame.
+- **Battery** (`40 07` / `E0 01`): in the ears, `02 02 3c 03 3c` (left and right
+  60%). With the left bud in the open case, an `E0 01` announcement and the next
+  `40 07` answer add component `04`: `03 02 3c 03 3c 04 50`, case 80%. With the
+  lid closed the left bud leaves the link and both carry the right bud only,
+  `01 03 3c`; the bridge keeps the case reading as `caseStale`. Back in the ear:
+  `02 02 3c 03 37`. No level byte had the `0x80` charging bit, not even for the
+  bud in the case.
+- **Noise control**: `40 1E` answers in the six-byte form
+  `01 <mode> 00 02 <level> 00`; the `E0 03` announcement is the short form
+  `01 <mode> 00` and arrives before the ack (`70 0F`, payload `00`). Every value
+  was seen both ways: `05` off, `07` transparency, `03` / `02` / `01` / `04` for
+  Low / Mid / High / Adaptive. Off and transparency leave the last strength in
+  the `02` slot. Pinch-and-hold on a bud announced transparency and adaptive
+  through the same `E0 03`; with one bud out of the ear the buds announced High
+  and returned to the previous mode once both were back.
+- **Low latency**: `40 41` payload `01` on, `02` off; set `F0 40` payload
+  `01` / `02`. The ack `70 40` has an empty payload (length 0), and no
+  announcement follows: the read-back carries the state.
+- Two events are seen and not parsed: **`E0 02`** `03 02 <x> 03 <x> 04 <x>`
+  around the case (the left byte moved through `81`, `02`, `82` as the bud went
+  in and out; the right stayed `84`, the case `01`), and **`E0 0E`**
+  `00 92 ee 6c ee be 2c 01`, the address reversed, when the left bud left the
+  link. Both are ignored.
+- The `29` codec flag answered `00` and is left alone.
+- **Untested**: charging (no charging bit was seen), multipoint isolation, and
+  the acoustic effect of each mode.
+
 ### The probe
 
 [`tools/nothing_probe.py`](tools/nothing_probe.py) — opens the socket, sends
