@@ -1,0 +1,38 @@
+Owner: lcd1232
+Model: Nothing Ear (3)
+Date: 2026-12-17
+Source: bluetoothctl 5.88, 'info <address>', verbatim.
+
+Device 2C:BE:EE:6C:EE:92 (public)
+	Name: Nothing Ear (3)
+	Alias: Nothing Ear (3)
+	Class: 0x00240404 (2360324)
+	Icon: audio-headset
+	Paired: yes
+	Bonded: yes
+	Trusted: yes
+	Blocked: no
+	Connected: yes
+	LegacyPairing: no
+	CablePairing: no
+	UUID: Serial Port               (00001101-0000-1000-8000-00805f9b34fb)
+	UUID: Audio Sink                (0000110b-0000-1000-8000-00805f9b34fb)
+	UUID: A/V Remote Control Target (0000110c-0000-1000-8000-00805f9b34fb)
+	UUID: A/V Remote Control        (0000110e-0000-1000-8000-00805f9b34fb)
+	UUID: Handsfree                 (0000111e-0000-1000-8000-00805f9b34fb)
+	UUID: PnP Information           (00001200-0000-1000-8000-00805f9b34fb)
+	UUID: Generic Access Profile    (00001800-0000-1000-8000-00805f9b34fb)
+	UUID: Generic Attribute Profile (00001801-0000-1000-8000-00805f9b34fb)
+	UUID: Vendor specific           (0000fdb3-eab4-772b-b8f3-96ac4ce2b080)
+	UUID: Vendor specific           (66666666-6666-6666-6666-666666666666)
+	UUID: Vendor specific           (99999999-9999-9999-9999-999999999999)
+	UUID: Vendor specific           (aeac4a03-dff5-498f-843a-34487cf133eb)
+	UUID: Vendor specific           (df21fe2c-2515-4fdb-8886-f12c4d67927c)
+	Modalias: bluetooth:v02B0p0000d001F
+	Connectable: yes
+	Battery Percentage: 0x3c (60)
+DBG: cs_proxies is empty
+	BREDR.Paired: yes
+	BREDR.Bonded: yes
+	BREDR.Connected: yes
+	BREDR.Connectable: yes

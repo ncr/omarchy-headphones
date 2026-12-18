@@ -1,0 +1,36 @@
+Owner: lcd1232
+Model: Nothing Ear (3)
+Date: 2026-12-17
+Source: owner live check through the installed plugin over IPC
+  (`omarchy-shell omaphones …For 2C:BE:EE:6C:EE:92`), plugin at 1834179
+  (this branch), BlueZ 5.88, firmware 1.0.1.68. Each write is followed, two
+  seconds later, by what the plugin reported; the initial mode, ANC strength
+  and low latency are restored on exit and read back. The reconnect step is a
+  `bluetoothctl disconnect` / `connect` of the buds (its output was not kept,
+  and the gap was not sampled); the mode read after reconnect is the plugin's
+  report about 4 s after the connect. Reported values only: no acoustic
+  measurement.
+
+16:33:43 plugin revision: 1834179
+16:33:43 status: Nothing Ear (3) · L 60% · R 55%
+16:33:43 initial: mode=ambient ancLevel=high latency=off
+16:33:43 --- modes
+16:33:45 setModeFor off -> ok | reported: mode=off ancLevel=high latency=off
+16:33:47 setModeFor ambient -> ok | reported: mode=ambient ancLevel=high latency=off
+16:33:50 setModeFor anc -> ok | reported: mode=anc ancLevel=high latency=off
+16:33:50 --- ANC strength
+16:33:52 setAncLevelFor low -> ok | reported: mode=anc ancLevel=low latency=off
+16:33:54 setAncLevelFor mid -> ok | reported: mode=anc ancLevel=mid latency=off
+16:33:56 setAncLevelFor high -> ok | reported: mode=anc ancLevel=high latency=off
+16:33:58 setAncLevelFor adaptive -> ok | reported: mode=anc ancLevel=adaptive latency=off
+16:33:58 --- low latency
+16:34:00 setLatencyFor on -> ok | reported: mode=anc ancLevel=adaptive latency=on
+16:34:02 setLatencyFor off -> ok | reported: mode=anc ancLevel=adaptive latency=off
+16:34:02 --- reconnect
+16:34:04 setModeFor ambient (before reconnect) -> ok | reported: mode=ambient ancLevel=adaptive latency=off
+16:34:07 disconnected
+16:34:13 connect requested
+16:34:17 after reconnect: mode=ambient (before: ambient) | reported: mode=ambient ancLevel=adaptive latency=off
+16:34:17 status: Nothing Ear (3) · L 60% · R 55%
+16:34:17 --- restore
+16:34:23 RESTORE OK: mode=ambient ancLevel=high latency=off

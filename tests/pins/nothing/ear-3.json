@@ -1,0 +1,435 @@
+{
+  "model": "Nothing Ear (3)",
+  "owner": "lcd1232",
+  "bridge": "nothing-bridge",
+  "capture": "docs/captures/nothing-ear-3.txt",
+  "notes": "NT Link on RFCOMM channel 15, answered on the first attempt (16 and 28 not tried). Earbuds shape: left and right, plus the case while a bud sits in the open case. Noise control answers in the six-byte form 01 <mode> 00 02 <level> 00 and announces every change as E0 03 with 01 <mode> 00, before the ack. The low-latency ack 70 40 has an empty payload. Every mode, ANC level, low latency on/off and the case open/closed sequence are taken from the owner's capture, device info 1.0.1.68.",
+  "session": {},
+  "steps": [
+    {
+      "call": "open",
+      "note": "the socket is up: device info first"
+    },
+    {
+      "sent": [
+        "55 60 01 06 c0 00 00 01 91 1f"
+      ]
+    },
+    {
+      "device": {
+        "cmd": "06",
+        "dir": "40",
+        "payload": "09 32 2c 31 2c 0a 32 2c 32 2c 31 2e 30 2e 31 2e 36 38 0a 32 2c 34 2c 78 78 78 78 78 78 78 78 78 78 78 78 78 78 78 78 0a 33 2c 31 2c 0a 33 2c 32 2c 31 2e 30 2e 31 2e 36 38 0a 33 2c 34 2c 78 78 78 78 78 78 78 78 78 78 78 78 78 78 78 78 0a 34 2c 31 2c 0a 34 2c 32 2c 31 2e 30 2e 31 2e 36 38 0a 34 2c 34 2c 78 78 78 78 78 78 78 78 78 78 78 78 78 78 78 78 0a 33 2c 36 2c 39 32 45 45 36 43 45 45 42 45 32 43 0a"
+      },
+      "note": "the buds' device info, serial replaced with x's as in the capture; only its arrival matters"
+    },
+    {
+      "sent": [
+        "55 60 01 06 c0 00 00 01 91 1f",
+        "55 60 01 07 c0 00 00 01 ac df",
+        "55 60 01 1e c0 00 00 01 b1 1d",
+        "55 60 01 41 c0 00 00 01 25 10"
+      ],
+      "note": "battery, noise control, low latency"
+    },
+    {
+      "device": {
+        "cmd": "07",
+        "dir": "40",
+        "payload": "02 02 3c 03 3c"
+      },
+      "note": "left 60%, right 60% (in the ears, case not reported)"
+    },
+    {
+      "lines": [],
+      "note": "nothing is printed until the mode is known"
+    },
+    {
+      "device": {
+        "cmd": "1e",
+        "dir": "40",
+        "payload": "01 07 00 02 04 00"
+      },
+      "note": "transparency, level byte adaptive"
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "ancLevel": "adaptive",
+        "ancLevels": [
+          "low",
+          "mid",
+          "high",
+          "adaptive"
+        ],
+        "battery": {
+          "left": 60,
+          "right": 60,
+          "charging": [],
+          "caseStale": false
+        }
+      }
+    },
+    {
+      "device": {
+        "cmd": "41",
+        "dir": "40",
+        "payload": "02"
+      },
+      "note": "low latency off"
+    },
+    {
+      "line_has": {
+        "latency": false
+      }
+    },
+    {
+      "command": "set off"
+    },
+    {
+      "sent_last": "55 60 01 0f f0 03 00 01 01 05 00 fb 17"
+    },
+    {
+      "device": {
+        "cmd": "03",
+        "dir": "e0",
+        "payload": "01 05 00"
+      },
+      "note": "the buds announce the change before the ack"
+    },
+    {
+      "line_has": {
+        "mode": "off",
+        "ancLevel": "adaptive"
+      }
+    },
+    {
+      "device": {
+        "cmd": "0f",
+        "dir": "70",
+        "payload": "00"
+      }
+    },
+    {
+      "command": "set ambient"
+    },
+    {
+      "sent_last": "55 60 01 0f f0 03 00 01 01 07 00 fa 77"
+    },
+    {
+      "device": {
+        "cmd": "03",
+        "dir": "e0",
+        "payload": "01 07 00"
+      },
+      "note": "the buds announce the change before the ack"
+    },
+    {
+      "line_has": {
+        "mode": "ambient",
+        "ancLevel": "adaptive"
+      }
+    },
+    {
+      "device": {
+        "cmd": "0f",
+        "dir": "70",
+        "payload": "00"
+      }
+    },
+    {
+      "command": "level low"
+    },
+    {
+      "sent_last": "55 60 01 0f f0 03 00 01 01 03 00 f8 b7"
+    },
+    {
+      "device": {
+        "cmd": "03",
+        "dir": "e0",
+        "payload": "01 03 00"
+      },
+      "note": "the buds announce the change before the ack"
+    },
+    {
+      "line_has": {
+        "mode": "anc",
+        "ancLevel": "low"
+      }
+    },
+    {
+      "device": {
+        "cmd": "0f",
+        "dir": "70",
+        "payload": "00"
+      }
+    },
+    {
+      "command": "level mid"
+    },
+    {
+      "sent_last": "55 60 01 0f f0 03 00 01 01 02 00 f9 27"
+    },
+    {
+      "device": {
+        "cmd": "03",
+        "dir": "e0",
+        "payload": "01 02 00"
+      },
+      "note": "the buds announce the change before the ack"
+    },
+    {
+      "line_has": {
+        "mode": "anc",
+        "ancLevel": "mid"
+      }
+    },
+    {
+      "device": {
+        "cmd": "0f",
+        "dir": "70",
+        "payload": "00"
+      }
+    },
+    {
+      "command": "level high"
+    },
+    {
+      "sent_last": "55 60 01 0f f0 03 00 01 01 01 00 f9 d7"
+    },
+    {
+      "device": {
+        "cmd": "03",
+        "dir": "e0",
+        "payload": "01 01 00"
+      },
+      "note": "the buds announce the change before the ack"
+    },
+    {
+      "line_has": {
+        "mode": "anc",
+        "ancLevel": "high"
+      }
+    },
+    {
+      "device": {
+        "cmd": "0f",
+        "dir": "70",
+        "payload": "00"
+      }
+    },
+    {
+      "command": "level adaptive"
+    },
+    {
+      "sent_last": "55 60 01 0f f0 03 00 01 01 04 00 fa 87"
+    },
+    {
+      "device": {
+        "cmd": "03",
+        "dir": "e0",
+        "payload": "01 04 00"
+      },
+      "note": "the buds announce the change before the ack"
+    },
+    {
+      "line_has": {
+        "mode": "anc",
+        "ancLevel": "adaptive"
+      }
+    },
+    {
+      "device": {
+        "cmd": "0f",
+        "dir": "70",
+        "payload": "00"
+      }
+    },
+    {
+      "command": "set ambient"
+    },
+    {
+      "sent_last": "55 60 01 0f f0 03 00 01 01 07 00 fa 77"
+    },
+    {
+      "device": {
+        "cmd": "03",
+        "dir": "e0",
+        "payload": "01 07 00"
+      },
+      "note": "the buds announce the change before the ack"
+    },
+    {
+      "line_has": {
+        "mode": "ambient",
+        "ancLevel": "adaptive"
+      }
+    },
+    {
+      "device": {
+        "cmd": "0f",
+        "dir": "70",
+        "payload": "00"
+      }
+    },
+    {
+      "command": "set anc"
+    },
+    {
+      "sent_last": "55 60 01 0f f0 03 00 01 01 04 00 fa 87"
+    },
+    {
+      "device": {
+        "cmd": "03",
+        "dir": "e0",
+        "payload": "01 04 00"
+      },
+      "note": "the buds announce the change before the ack"
+    },
+    {
+      "line_has": {
+        "mode": "anc",
+        "ancLevel": "adaptive"
+      }
+    },
+    {
+      "device": {
+        "cmd": "0f",
+        "dir": "70",
+        "payload": "00"
+      }
+    },
+    {
+      "command": "latency on"
+    },
+    {
+      "sent_last": "55 60 01 40 f0 01 00 01 01 50 32"
+    },
+    {
+      "device": {
+        "cmd": "40",
+        "dir": "70",
+        "payload": ""
+      },
+      "note": "the Ear (3) latency ack carries no payload"
+    },
+    {
+      "device": {
+        "cmd": "41",
+        "dir": "40",
+        "payload": "01"
+      },
+      "note": "the read-back answer"
+    },
+    {
+      "line_has": {
+        "latency": true
+      }
+    },
+    {
+      "command": "latency off"
+    },
+    {
+      "sent_last": "55 60 01 40 f0 01 00 01 02 10 33"
+    },
+    {
+      "device": {
+        "cmd": "40",
+        "dir": "70",
+        "payload": ""
+      },
+      "note": "the Ear (3) latency ack carries no payload"
+    },
+    {
+      "device": {
+        "cmd": "41",
+        "dir": "40",
+        "payload": "02"
+      },
+      "note": "the read-back answer"
+    },
+    {
+      "line_has": {
+        "latency": false
+      }
+    },
+    {
+      "device": {
+        "cmd": "01",
+        "dir": "e0",
+        "payload": "03 02 3c 03 3c 04 50"
+      },
+      "note": "left bud into the case, lid open: the case reports 80%"
+    },
+    {
+      "line_has": {
+        "battery": {
+          "left": 60,
+          "right": 60,
+          "case": 80,
+          "charging": [],
+          "caseStale": false
+        }
+      }
+    },
+    {
+      "device": {
+        "cmd": "02",
+        "dir": "e0",
+        "payload": "03 02 02 03 84 04 01"
+      },
+      "note": "per-part status; not parsed"
+    },
+    {
+      "device": {
+        "cmd": "0e",
+        "dir": "e0",
+        "payload": "00 92 ee 6c ee be 2c 01"
+      },
+      "note": "the address, reversed; not parsed"
+    },
+    {
+      "device": {
+        "cmd": "07",
+        "dir": "40",
+        "payload": "01 03 3c"
+      },
+      "note": "lid closed: only the right bud answers"
+    },
+    {
+      "line_has": {
+        "battery": {
+          "right": 60,
+          "case": 80,
+          "caseStale": true,
+          "charging": []
+        }
+      }
+    },
+    {
+      "device": {
+        "cmd": "01",
+        "dir": "e0",
+        "payload": "02 02 3c 03 37"
+      },
+      "note": "back in the ear; the last case reading stays, dimmed"
+    },
+    {
+      "line_has": {
+        "battery": {
+          "left": 60,
+          "right": 55,
+          "case": 80,
+          "caseStale": true,
+          "charging": []
+        }
+      }
+    }
+  ]
+}
