@@ -109,7 +109,11 @@ Item {
     : (bridgeBattery ? Model.bridgeLevel(ancState, "left") : -1)
   readonly property int rightLevel: streaming ? Model.readerLevel(reading, "right")
     : (bridgeBattery ? Model.bridgeLevel(ancState, "right") : -1)
-  readonly property int caseLevel: streaming ? Model.readerLevel(reading, "case")
+  // While the stream is up, a closed case reads "no reading" on it; a bridge
+  // that keeps the case's last figure and says how fresh it is fills in
+  // (Model.streamCase has the rule).
+  readonly property var streamCase: Model.streamCase(reading, ancLive, ancState)
+  readonly property int caseLevel: streaming ? streamCase.level
     : (bridgeBattery ? Model.bridgeLevel(ancState, "case") : -1)
   readonly property bool leftCharging: streaming ? reading.leftCharging === true
     : (bridgeBattery && Model.bridgeCharging(ancState, "left"))
@@ -118,9 +122,11 @@ Item {
   readonly property bool caseCharging: streaming ? reading.caseCharging === true
     : (bridgeBattery && Model.bridgeCharging(ancState, "case"))
   readonly property bool perBud: leftLevel >= 0 || rightLevel >= 0
-  // The case only reports while it is open. The Nothing bridge keeps its last
-  // reading and says so; the panel dims that row rather than dropping it.
-  readonly property bool caseStale: bridgeBattery && Model.bridgeCaseStale(ancState)
+  // The case only reports while it is open. The Nothing, TOZO and Huawei
+  // bridges keep its last reading and say how fresh it is; the panel dims that row rather than dropping it, with
+  // or without a Fast Pair stream.
+  readonly property bool caseStale: streaming ? streamCase.stale
+    : (bridgeBattery && Model.bridgeCaseStale(ancState))
 
   // A set with one battery for the whole thing — an over-ear headset, mostly.
   // It is its own shape, not a pair with one bud missing: there is no side to

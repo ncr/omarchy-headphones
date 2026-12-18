@@ -928,6 +928,59 @@ Deno.test("bridge battery reads what the line carried and nothing more", () => {
   assertEquals(Model.bridgeCaseStale(null), false);
 });
 
+// ---- The case while the Fast Pair stream is up. The stream wins when it has a
+//      case figure; when it has none (a closed case reports "no reading"), a
+//      bridge that says itself how fresh its case figure is fills in. The
+//      bridge lines below have the shape nothing-bridge printed for the
+//      Nothing Ear (3) (tests/pins/nothing/ear-3.json on that branch).
+
+Deno.test("streamCase: Fast Pair case wins", () => {
+  assertEquals(Model.streamCase({ case: 75 }, true,
+    { battery: { case: 80, caseStale: true } }), { level: 75, stale: false });
+  // 0% is a reading, and the stream needs no bridge to be believed.
+  assertEquals(Model.streamCase({ case: 0 }, false, undefined), { level: 0, stale: false });
+});
+
+Deno.test("streamCase: bridge case, stale, when Fast Pair has none", () => {
+  assertEquals(Model.streamCase({ case: -1 }, true,
+    { battery: { right: 60, case: 75, charging: [], caseStale: true } }),
+    { level: 75, stale: true });
+});
+
+Deno.test("streamCase: bridge case, fresh", () => {
+  assertEquals(Model.streamCase({ case: -1 }, true,
+    { battery: { left: 60, right: 60, case: 75, charging: [], caseStale: false } }),
+    { level: 75, stale: false });
+});
+
+Deno.test("streamCase: bridge without caseStale is not used", () => {
+  // A bridge that never says how fresh its case figure is (Samsung, OPPO,
+  // Redmi) could be showing a figure nobody is updating.
+  assertEquals(Model.streamCase({ case: -1 }, true,
+    { battery: { left: 50, right: 50, case: 40 } }), { level: -1, stale: false });
+});
+
+Deno.test("streamCase: non-boolean caseStale", () => {
+  for (const caseStale of ["yes", 1, null]) {
+    assertEquals(Model.streamCase({ case: -1 }, true,
+      { battery: { case: 40, caseStale } }), { level: -1, stale: false }, String(caseStale));
+  }
+});
+
+Deno.test("streamCase: bridge not up", () => {
+  assertEquals(Model.streamCase({ case: -1 }, false,
+    { battery: { case: 75, caseStale: true } }), { level: -1, stale: false });
+});
+
+Deno.test("streamCase: no bridge battery", () => {
+  for (const state of [undefined, null, {}, { battery: null }, { battery: [75] },
+                       { battery: { caseStale: true } },
+                       { battery: { case: 140, caseStale: true } }]) {
+    assertEquals(Model.streamCase({}, true, state), { level: -1, stale: false },
+      JSON.stringify(state));
+  }
+});
+
 // ---- BACKENDS: the brand table the shell reads instead of a chain of ifs.
 
 Deno.test("every backend row names a bridge that exists, with a test file and a pin", () => {
