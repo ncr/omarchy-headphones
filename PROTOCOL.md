@@ -1686,8 +1686,8 @@ Same protocol as the other earbuds; what this model showed:
   requested. After a `bluetoothctl` disconnect and connect the widget reported
   `ambient` again about 4 s after the connect; the follower clears its
   noise-control state on disconnect (`DeviceFollower.qml`), but the run did not
-  sample the gap, and `ambient` with `adaptive` was also the state the session
-  started in. The set also serves the Fast Pair Message Stream, so the widget's
+  sample the gap, and `ambient` was also the mode the session started in
+  (at `high`; `adaptive` was set just before the reconnect). The set also serves the Fast Pair Message Stream, so the widget's
   battery figures come from there while it is up.
 - **Untested**: charging (no charging bit was seen); reconnect through suspend
   and resume, or through the case with the lid closed (only the `bluetoothctl`
