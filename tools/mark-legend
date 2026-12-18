@@ -4,20 +4,40 @@
     tools/mark-legend [--out docs/mark-legend]
 
 Writes docs/mark-legend-earbuds.png (left 40, right 75),
-docs/mark-legend-headset.png (one battery at 60) and docs/mark-legend-low.png
-(12 and 8, in the urgent colour). Same geometry as the widget's
+docs/mark-legend-headset.png (one battery at 60), docs/mark-legend-low.png
+(12 and 8, in the urgent colour) and docs/mark-legend-solid.png (the
+solidIcon setting: the whole mark, no meter). Same geometry as the widget's
 HeadphonesMark in Panel.qml — stroke 9%, cups 30% wide and 46% tall, the band
 a ring clipped above the cups — with the dim copy at half brightness underneath
 and the bright copy filled from the bottom in two halves: left half = left
 earbud, right half = right earbud; a headset's one battery fills both. A set
 that reports a left and a right is drawn as a pair of earbuds, a headset as
 headphones. The case is a row in the panel, not part of the icon. A real screenshot at 100% explains
-nothing, which is why these are drawn.
+nothing, which is why these are drawn. The earbuds are Panel.qml's
+EarbudsGlyph: Material Design Icons' earbuds (U+F184F) from the Nerd Font the
+bar uses, fitted to the square and centred on its ink.
 """
+import math
 import os
+import subprocess
 import sys
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
+
+EARBUDS_GLYPH = "\U000f184f"   # Model.js EARBUDS_GLYPH
+EARBUDS_GAP = 353.5 / 832       # Model.js EARBUDS_GAP: the gap between the buds
+
+
+def glyph_font_file():
+    """The Nerd Font Omarchy's bar uses, as fontconfig names its file."""
+    try:
+        path = subprocess.run(["fc-match", "-f", "%{file}", "JetBrainsMono Nerd Font:charset=f184f"],
+                              capture_output=True, text=True, check=True).stdout.strip()
+        if path:
+            return path
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    return "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf"
 
 BG = (5, 24, 46, 255)          # the bar's background, sampled
 FG = (247, 221, 172, 255)      # the bar's foreground, sampled
@@ -46,53 +66,79 @@ def mark(size, scale=4, fg=FG):
 
 
 def earbuds(size, scale=4, fg=FG):
-    """The full bright earbuds mark: two capsules with a stem each, as in
-    Panel.qml's EarbudsMark — body 36% wide, 64% tall, stem 16% wide hanging
-    from the inner-bottom corner to the bottom edge."""
+    """The full bright earbuds mark and its ink box in logical px: the glyph,
+    its ink fitted to the square and centred, as Panel.qml's EarbudsGlyph lays
+    it out."""
     S = size * scale
-    body_w = max(3, round(size * 0.36)) * scale
-    body_h = max(5, round(size * 0.64)) * scale
-    stem_w = max(1, round(size * 0.16)) * scale
-    inset = round(size * 0.04) * scale
+    path = glyph_font_file()
+    ref = ImageFont.truetype(path, 100)
+    x0, y0, x1, y1 = ref.getbbox(EARBUDS_GLYPH, anchor="ls")
+    if x1 <= x0 or y1 <= y0:
+        sys.exit("mark-legend: %s has no earbuds glyph (U+F184F)" % path)
+    px = max(1, int(100 * min(S / (x1 - x0), S / (y1 - y0))))
+    font = ImageFont.truetype(path, px)
+    x0, y0, x1, y1 = font.getbbox(EARBUDS_GLYPH, anchor="ls")
+    left, top = (S - (x1 - x0)) / 2, (S - (y1 - y0)) / 2
     im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    for x in (inset, S - inset - body_w):
-        d.rounded_rectangle((x, 0, x + body_w - 1, body_h - 1), body_w // 2, fill=fg)
-    d.rounded_rectangle((inset + body_w - stem_w, body_h - stem_w, inset + body_w - 1, S - 1), stem_w // 2, fill=fg)
-    d.rounded_rectangle((S - inset - body_w, body_h - stem_w, S - inset - body_w + stem_w - 1, S - 1), stem_w // 2, fill=fg)
-    return im
+    ImageDraw.Draw(im).text((left - x0, top - y0), EARBUDS_GLYPH, font=font, fill=fg, anchor="ls")
+    return im, (left / scale, top / scale, (x1 - x0) / scale, (y1 - y0) / scale)
+
+
+def regions(size, ink, buds):
+    """Model.js markRegions, in logical px: (x, y, w, h) for the left half and
+    the right one."""
+    if not buds:
+        half = round(size / 2)
+        return (0, 0, half, size), (half, 0, size - half, size)
+    x, y, w, h = ink
+    if w <= 0 or h <= 0:
+        half = round(size / 2)
+        return (0, 0, half, size), (half, 0, size - half, size)
+    split = round(x + w * EARBUDS_GAP)
+    top = round(y)
+    rows = math.floor(y + h) - top   # floor: the last row is only anti-aliased tips
+    return (0, top, split, rows), (split, top, size - split, rows)
 
 
 def meter(size, left, right, scale=4, fg=FG, buds=False):
-    """The mark as the bar shows it: dim underneath, bright regions on top."""
-    full, cup_w, cup_h = mark(size, scale, fg)
+    """The mark as the bar shows it: dim underneath, bright regions on top,
+    the rows counted in logical px the way Panel.qml's MarkPart counts them."""
     if buds:
-        full = earbuds(size, scale, fg)
+        full, ink = earbuds(size, scale, fg)
+    else:
+        full = mark(size, scale, fg)[0]
+        ink = (0, 0, size, size)
     S = size * scale
     out = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     dim = full.copy()
     dim.putalpha(dim.getchannel("A").point(lambda a: int(a * DIM)))
     out.alpha_composite(dim)
-    half = round(S / 2)
-    regions = [  # (x, y, w, h, level)
-        (0, 0, half, S, left),
-        (half, 0, S - half, S, right),
-    ]
-    for x, y, w, h, level in regions:
+    for (x, y, w, h), level in zip(regions(size, ink, buds), (left, right)):
         if level <= 0:
             continue
         rows = max(1, round(h * level / 100))
+        top = 0 if h - rows < 2 else y + h - rows   # short of full by under two rows: full
         mask = Image.new("L", (S, S), 0)
-        ImageDraw.Draw(mask).rectangle((x, y + h - rows, x + w - 1, y + h - 1), fill=255)
+        ImageDraw.Draw(mask).rectangle((x * scale, top * scale, (x + w) * scale - 1, S - 1), fill=255)
         out.paste(full, (0, 0), mask)
     return out
 
 
-def tile(levels, size=16, scale=12, pad=10, fg=FG, buds=False):
-    m = meter(size, *levels, scale=scale, fg=fg, buds=buds)
-    canvas = Image.new("RGBA", (m.width + 2 * pad * scale // 2, m.height + 2 * pad * scale // 2), BG)
-    canvas.alpha_composite(m, (pad * scale // 2, pad * scale // 2))
+def tile(mark_image, scale=12, pad=10):
+    canvas = Image.new("RGBA", (mark_image.width + 2 * pad * scale // 2, mark_image.height + 2 * pad * scale // 2), BG)
+    canvas.alpha_composite(mark_image, (pad * scale // 2, pad * scale // 2))
     return canvas
+
+
+def check_gap(size=64, scale=8):
+    """EARBUDS_GAP must fall in the empty columns between the buds."""
+    im, (x, y, w, h) = earbuds(size, scale)
+    alpha = im.getchannel("A")
+    S = size * scale
+    split = round((x + w * EARBUDS_GAP) * scale)
+    column = [alpha.getpixel((split, row)) for row in range(S)]
+    if max(column) > 32:
+        sys.exit("mark-legend: EARBUDS_GAP no longer falls between the buds")
 
 
 def main():
@@ -102,11 +148,15 @@ def main():
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
     base = os.path.join(here, out)
     os.makedirs(os.path.dirname(base), exist_ok=True)
-    tile((40, 75), buds=True).save(base + "-earbuds.png")
-    tile((60, 60)).save(base + "-headset.png")
+    check_gap()
+    size, scale = 16, 12
+    tile(meter(size, 40, 75, scale, buds=True)).save(base + "-earbuds.png")
+    tile(meter(size, 60, 60, scale)).save(base + "-headset.png")
     # Below the threshold the whole mark takes the theme's urgent colour.
-    tile((12, 8), fg=URGENT, buds=True).save(base + "-low.png")
-    print(base + "-earbuds.png", base + "-headset.png")
+    tile(meter(size, 12, 8, scale, fg=URGENT, buds=True)).save(base + "-low.png")
+    # solidIcon: the whole mark at full strength, no dim copy and no meter.
+    tile(earbuds(size, scale)[0]).save(base + "-solid.png")
+    print(base + "-earbuds.png", base + "-headset.png", base + "-low.png", base + "-solid.png")
 
 
 if __name__ == "__main__":

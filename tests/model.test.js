@@ -34,6 +34,7 @@ Deno.test("every top-level helper and glyph constant is reachable", () => {
   }
   assertEquals(Model.UNKNOWN_GLYPH, "\u{f0091}");
   assertEquals(Model.HEADPHONES_GLYPH, "\u{f02cb}");
+  assertEquals(Model.EARBUDS_GLYPH, "\u{f184f}");
   const missing = exported.filter((name) => Model[name] === undefined);
   assertEquals(missing, []);
 });
@@ -378,6 +379,58 @@ Deno.test("barText writes a percentage only when asked and known", () => {
   assertEquals(Model.barText(-1, true), "\u{f02cb}");
   assertEquals(Model.percentLabel(-1), "—");
   assertEquals(Model.percentLabel(0), "0%");
+});
+
+Deno.test("markRegions: headphones split the square in half, as always", () => {
+  const ink = { x: 0, y: 0, width: 11, height: 11 };
+  assertEquals(Model.markRegions(11, 11, ink, false), {
+    left: { x: 0, y: 0, width: 6, height: 11 },
+    right: { x: 6, y: 0, width: 5, height: 11 },
+  });
+});
+
+Deno.test("markRegions: earbuds split at the glyph's gap and fill its ink rows", () => {
+  // markExtent 11 at scale 2: the glyph at 13 px, ink 10.92 x 9.88, centred.
+  const ink = { x: 0.04, y: 0.56, width: 10.92, height: 9.88 };
+  const r = Model.markRegions(11, 11, ink, true);
+  // The split column is the one in the gap between the buds (332..375 of
+  // 832 units: 4.40..4.96 here), not the middle (6).
+  assertEquals(r.left.x, 0);
+  assertEquals(r.right.x, 5);
+  assertEquals(r.left.width + r.right.width, 11);
+  // Rows are the ink's rows, whole pixels, so one row of fill is one row of ink.
+  assertEquals({ y: r.left.y, h: r.left.height }, { y: 1, h: 9 });
+  assertEquals({ y: r.right.y, h: r.right.height }, { y: 1, h: 9 });
+  // The panel header: 20 px, the glyph at 23 px, ink as measured. The ink's
+  // last row (18) holds only the stems' anti-aliased tips, so the floor of the
+  // ink's bottom is its last solid row, and 1% lights ink rather than a ghost.
+  const big = Model.markRegions(20, 20, { x: 0.34, y: 1.26, width: 19.32, height: 17.48 }, true);
+  assertEquals(big.right.x, 9);
+  assertEquals({ y: big.left.y, h: big.left.height }, { y: 1, h: 17 });
+});
+
+Deno.test("markRegions: an ink box that measured empty falls back to the half split", () => {
+  assertEquals(Model.markRegions(11, 11, { x: 0, y: 0, width: 0, height: 0 }, true),
+               Model.markRegions(11, 11, { x: 0, y: 0, width: 11, height: 11 }, false));
+});
+
+Deno.test("markLevels: what fills each half of the mark", () => {
+  // A headset's one battery fills both halves.
+  assertEquals(Model.markLevels(60, false, -1, -1, 50), { left: 60, right: 60 });
+  // A pair: each half its own bud, a bud with no reading left dim.
+  assertEquals(Model.markLevels(-1, true, 40, 75, 50), { left: 40, right: 75 });
+  assertEquals(Model.markLevels(-1, true, 40, -1, 50), { left: 40, right: -1 });
+  // Nothing per bud yet: BlueZ's single figure, both halves.
+  assertEquals(Model.markLevels(-1, false, -1, -1, 50), { left: 50, right: 50 });
+  assertEquals(Model.markLevels(-1, false, -1, -1, -1), { left: -1, right: -1 });
+});
+
+Deno.test("markLayers: the meter by default, one solid mark when asked", () => {
+  assertEquals(Model.markLayers(false), { dimOpacity: 0.5, fill: true });
+  assertEquals(Model.markLayers(true), { dimOpacity: 1, fill: false });
+  // Only a real true switches; the setting is coerced with asBool first.
+  assertEquals(Model.markLayers(undefined), { dimOpacity: 0.5, fill: true });
+  assertEquals(Model.markLayers("true"), { dimOpacity: 0.5, fill: true });
 });
 
 Deno.test("mergeReaderLine keeps values the newer line omits", () => {

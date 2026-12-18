@@ -193,7 +193,7 @@ Headphones not on the list? [Add yours](#add-your-own-headphones).
   over-ear headphones.
 - **The bar icon is the meter** — earbuds are drawn as a pair, a headset as
   headphones, filling up as they charge. Readable from the bar without opening
-  anything.
+  anything. Or, with `solidIcon`, one colour: the bar's own, the alert colour when low.
 - **Noise control** — Off / ANC / Ambient / TalkThru, from the panel or a key.
   JBL, Sony, Samsung, Nothing / CMF, Soundcore, Xiaomi Buds 5 Pro, Redmi Buds 5 and 3 Pro, OPPO Enco Air3 Pro,
   EarFun Air Pro 4, Bose QC45, QC35 and QuietComfort Headphones today; built to learn
@@ -359,6 +359,10 @@ The icon is the meter:
 <td width="96"><img src="docs/mark-legend-low.png" width="80" alt="Low battery: the earbuds in the theme's alert colour, 12% and 8%"></td>
 <td><b>Low</b> — under the threshold (20% by default) the icon turns the theme's alert colour and a notification fires. Here 12% and 8%.</td>
 </tr>
+<tr>
+<td width="96"><img src="docs/mark-legend-solid.png" width="80" alt="Solid: the whole earbuds mark in one colour, no meter"></td>
+<td><b>Solid</b> — with <code>solidIcon</code> on, no meter: the whole icon in the bar's colour, the alert colour under the threshold, dim while disconnected.</td>
+</tr>
 </table>
 
 Keys, while the panel is open (the panel lists them itself, bottom rows):
@@ -418,6 +422,7 @@ and booleans), or the widget's entry in `~/.config/omarchy/shell.json`.
 | `useModeControl`       | `true`  | The mode row (noise control) and the link behind it.                                                                           |
 | `lowBatteryThreshold`  | `20`    | Urgent icon and notification from here down (5-50).                                                                      |
 | `showPercentage`       | `false` | A written percentage instead of the drawn meter; costs a bar slot.                                                       |
+| `solidIcon`            | `false` | The whole icon in one colour (the alert colour under the threshold, dim when away) instead of the fill meter; not used while `showPercentage` writes the percentage. |
 | `hideWhenDisconnected` | `true`  | Drop the widget while nothing is connected.                                                                              |
 | `notifyLowBattery`     | `true`  | Send the notification.                                                                                                   |
 | `pauseMediaOnDisconnect` | `true` | Pause playing media players when a device disconnects or comes off the ears, and resume the same players when it goes back on. |

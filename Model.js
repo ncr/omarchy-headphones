@@ -14,6 +14,15 @@ var CHARGING_GLYPHS = [
 
 var HEADPHONES_GLYPH = "\u{f02cb}"
 
+// The bar's mark for a set with a left and a right earbud: Material Design
+// Icons' earbuds, from the bar's own font like the glyphs above.
+var EARBUDS_GLYPH = "\u{f184f}"
+// The glyph is not symmetrical: in its 832 font units of ink the left bud ends
+// at 332 and the right one starts at 375. The meter splits there, in the gap,
+// not at half the width, or a sliver of the right bud would show the left
+// bud's level.
+var EARBUDS_GAP = 353.5 / 832
+
 // battery-unknown, a battery with a question mark. Not battery-alert, which is a
 // battery with an exclamation mark and says "act on this"; a component that has
 // stopped reporting is unknown, not urgent. Not the empty outline either, which
@@ -266,6 +275,49 @@ function lowestBud(left, right) {
   if (left >= 0) return left
   if (right >= 0) return right
   return -1
+}
+
+// Where the meter's two halves are, in whole pixels of a mark `width` by
+// `height`. Headphones: the square split down the middle, as it always was.
+// Earbuds: split in the glyph's gap, and only the rows its ink covers, so a
+// level that fills one row fills one row of ink; `ink` is the glyph's ink box
+// in the mark's coordinates ({x, y, width, height}).
+function markRegions(width, height, ink, earbuds) {
+  // A glyph whose ink measured empty gets the plain half split, not a region
+  // of no rows that the meter's full rule would draw as full at any level.
+  if (!earbuds || !ink || !(ink.width > 0 && ink.height > 0)) {
+    var half = Math.round(width / 2)
+    return { left: { x: 0, y: 0, width: half, height: height },
+             right: { x: half, y: 0, width: width - half, height: height } }
+  }
+  var split = Math.round(ink.x + ink.width * EARBUDS_GAP)
+  var top = Math.round(ink.y)
+  // Floor, not round: the ink's last row is only the stems' anti-aliased tips
+  // (the box is measured at 100 px and scaled, the baseline snaps), and a
+  // one-row floor that lands there lights nothing anyone can see. The fill
+  // window still runs on to the mark's bottom, so that row lights with the rest.
+  var rows = Math.floor(ink.y + ink.height) - top
+  return { left: { x: 0, y: top, width: split, height: rows },
+           right: { x: split, y: top, width: width - split, height: rows } }
+}
+
+// What fills each half of the mark: a headset's one battery both halves, a
+// pair each half its own earbud (-1, a bud saying nothing, stays dim), and
+// BlueZ's single figure both halves until the earbuds have reported. The bar
+// mark and the panel's header draw the same thing from the same rule.
+function markLevels(singleLevel, perBud, left, right, bluez) {
+  if (singleLevel >= 0) return { left: singleLevel, right: singleLevel }
+  if (perBud) return { left: left, right: right }
+  return { left: bluez, right: bluez }
+}
+
+// How the bar mark is layered. The meter: a dim copy of the mark is the outline,
+// and a bright copy fills each half from the bottom with its earbud's level.
+// Solid (the solidIcon setting): the one mark, whole, in its tint, so the
+// colour alone says "fine", "low" or "away". Only a real true switches; the
+// setting is coerced with asBool before it gets here.
+function markLayers(solid) {
+  return solid === true ? { dimOpacity: 1, fill: false } : { dimOpacity: 0.5, fill: true }
 }
 
 function barText(level, showPercentage) {
