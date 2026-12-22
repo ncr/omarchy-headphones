@@ -246,7 +246,7 @@ Panel {
     // they are named only then: a hint that listed them the rest of the time
     // would be offering keys that do nothing. Same for the strengths and the
     // latency switch.
-    if (dialVisible && !ambientRowVisible) parts.push(soundScale ? "[ ] Sound" : "[ ] Strength")
+    if (dialVisible && !ambientRowVisible) parts.push(soundScale ? "[ ] Level" : "[ ] Strength")
     if (ambientRowVisible) {
       parts.push("[ ] Level")
       if (ambientVoiceKey !== "") parts.push("f " + ambientVoiceKey)
@@ -781,6 +781,7 @@ Panel {
 
           PanelSectionHeader {
             width: parent.width
+            visible: !root.soundScale
             text: "MODE"
             foreground: root.foreground
             fontFamily: root.fontFamily
@@ -930,7 +931,7 @@ Panel {
 
               Text {
                 id: dialLabel
-                text: root.soundScale ? "Transparency – Normal – ANC" : "ANC strength"
+                text: root.soundScale ? "Ambient sound" : "ANC strength"
                 anchors.right: dialText.left
                 anchors.rightMargin: Style.space(6)
                 elide: Text.ElideRight
@@ -967,6 +968,33 @@ Panel {
                 : Math.max(root.dialMin, root.dialValue)
 
               onMoved: function(value) { root.setDial(value) }
+            }
+
+            Item {
+              width: parent.width
+              visible: root.soundScale
+              implicitHeight: scaleStart.implicitHeight
+
+              Text {
+                id: scaleStart
+                text: "Transparency"
+                anchors.left: parent.left
+                color: root.dim
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
+              }
+              Text {
+                text: "Normal"
+                anchors.horizontalCenter: parent.horizontalCenter
+                color: root.dim
+                font: scaleStart.font
+              }
+              Text {
+                text: "ANC"
+                anchors.right: parent.right
+                color: root.dim
+                font: scaleStart.font
+              }
             }
           }
 
@@ -1467,7 +1495,7 @@ Panel {
       color: root.foreground
       font.family: root.fontFamily
       font.pixelSize: Style.font.body
-      width: Math.ceil(labelMetrics.width)
+      width: root.soundScale && row.label === "Battery" ? implicitWidth : Math.ceil(labelMetrics.width)
       elide: Text.ElideRight
       anchors.left: rowGlyph.right
       anchors.leftMargin: Style.spacing.md

@@ -1785,7 +1785,8 @@ Deno.test("Liberty 4 Pro uses the case scale with Normal between 5 and 6", () =>
   assertEquals(args("B3954"), ["7C:E9:13:10:E0:FE", "--positions"]);
   assertEquals(args("b3957"), ["7C:E9:13:10:E0:FE"]);
   assertEquals(Model.SOUND_POSITIONS.map((_, i) => Model.positionLabel(i)),
-    ["1", "2", "3", "4", "5", "Normal", "6", "7", "8", "9", "10"]);
+    ["Transparency 1", "Transparency 2", "Transparency 3", "Transparency 4", "Transparency 5",
+      "Normal", "ANC 6", "ANC 7", "ANC 8", "ANC 9", "ANC 10"]);
 });
 
 Deno.test("the Liberty case slider replaces mode buttons and their keys only on that device", () => {

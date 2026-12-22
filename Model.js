@@ -801,7 +801,8 @@ var SOUND_POSITIONS = [1, 2, 3, 4, 5, "normal", 6, 7, 8, 9, 10]
 
 function positionLabel(index) {
   var position = SOUND_POSITIONS[index]
-  return position === "normal" ? "Normal" : String(position)
+  if (position === "normal") return "Normal"
+  return (position <= 5 ? "Transparency " : "ANC ") + position
 }
 
 // The hero's rotating lines for this device: all of them where the panel
