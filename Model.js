@@ -1048,7 +1048,8 @@ function streamCase(reading, bridgeUp, state) {
 // the name its row gives it. Custom modes come last, under the name the
 // device reported for each (`modeLabels` on the bridge's line), with a key
 // picked from that name so two of them never share one.
-function modeOptions(available, backend, reported) {
+function modeOptions(available, backend, reported, soundScale) {
+  if (soundScale) return []
   var row = backendRow(backend)
   var labels = row && row.modeLabels ? row.modeLabels : {}
   var named = reported && typeof reported === "object" ? reported : {}
@@ -1080,6 +1081,7 @@ function modeOptions(available, backend, reported) {
 // The mode buttons as rows: one row up to four, else rows of three, so a
 // headset with many custom modes wraps instead of squeezing one long row.
 function modeRows(options) {
+  if (!options.length) return []
   if (options.length <= 4) return [options]
   var rows = []
   for (var i = 0; i < options.length; i += 3) rows.push(options.slice(i, i + 3))

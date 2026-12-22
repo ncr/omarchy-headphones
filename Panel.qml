@@ -166,10 +166,8 @@ Panel {
   readonly property bool latencyEnabled: current ? current.latencyEnabled : false
   // The case's last reading, kept after the case closed (Nothing).
   readonly property bool caseStale: current ? current.caseStale : false
-  // The row is a control, so it appears only when there is something to control:
-  // the setting is on, the device has answered for its listening mode, and at
-  // least one of the modes it named is one this panel knows how to draw.
-  readonly property bool modeRowVisible: useModeControl && ancSupported && ancOptions.length > 0
+  // The case slider selects the mode itself, so it needs no button row.
+  readonly property bool modeRowVisible: useModeControl && ancSupported && (soundScale || ancOptions.length > 0)
   // The dial and the voice switch belong to Ambient, and to a device that has
   // them at all: a JBL pair's Ambient Aware is a mode with no amount to it, and
   // on a Sony the level is stored with the ambient setting — a dial drawn next
@@ -217,7 +215,7 @@ Panel {
 
   readonly property var ancOptions: Model.modeOptions(modesAvailable,
     current ? current.controlBackend : "",
-    current && current.ancState ? current.ancState.modeLabels : null)
+    current && current.ancState ? current.ancState.modeLabels : null, soundScale)
   readonly property var modeRows: Model.modeRows(ancOptions)
 
   // The strengths, on digits: every letter near the hand already means a mode
@@ -347,7 +345,6 @@ Panel {
   }
 
   function setAncMode(mode) {
-    if (soundScale) cancelDial()
     return current ? current.setAncMode(mode) : false
   }
 

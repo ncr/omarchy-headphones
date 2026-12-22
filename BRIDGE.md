@@ -177,8 +177,9 @@ The panel requests `soundcore-bridge <address> --positions` for the A3954
 UUID. Only its model row enables this option. Without it, the original
 mode-only session remains unchanged. With it, each mode report includes
 `position`, an integer 1–10 or the string `"normal"` between 5 and 6.
-`position <n>` and `position normal` work in every mode. The mode buttons
-send `set ambient`, `set off` and `set anc` for 1, Normal and 10 respectively.
+`position <n>` and `position normal` work in every mode. The panel shows
+only the slider. The bridge still accepts `set ambient`, `set off` and
+`set anc` for 1, Normal and 10 respectively.
 The bridge reports the device's readback after a write.
 
 ### JBL Tour Pro 3 extension

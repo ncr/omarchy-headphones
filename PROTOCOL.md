@@ -2087,7 +2087,8 @@ pressure update, wind bits, case-dependent byte]`. The six-byte models'
 
 The [slider session](docs/captures/soundcore-liberty-4-pro-slider.txt) pairs
 case settings with `06 01` replies. The case counts ten settings and leaves
-Normal unnumbered. The wire counts eleven.
+Normal unnumbered. The wire counts eleven. The panel uses the slider alone
+for this model. `[` and `]` step through Normal between 5 and 6.
 
 | Case | Mode byte | Slider byte (hex) |
 |---|---|---|
