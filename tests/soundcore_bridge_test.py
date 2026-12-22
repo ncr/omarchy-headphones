@@ -10,6 +10,7 @@ No hardware and no D-Bus: the bridge's only two effects on the world are
 `write()` and `emit()`, and both are captured.
 """
 import unittest
+from pathlib import Path
 
 from tests import harness
 
@@ -41,9 +42,9 @@ class Session(harness.Session):
     — the command pair and the body, wrapped the way the device wraps them.
     "sent" is every whole frame the bridge wrote, as hex."""
 
-    def __init__(self, uuid):
+    def __init__(self, uuid, positions=False):
         super().__init__(bridge_module)
-        self.bridge = bridge_module.Bridge(None, "84:9D:4B:B0:2D:00", harness.FakeLoop())
+        self.bridge = bridge_module.Bridge(None, "84:9D:4B:B0:2D:00", harness.FakeLoop(), positions=positions)
         self.bridge.model = bridge_module.model_for(uuid)
         self.bridge.write = self.frames.append
 
@@ -218,6 +219,55 @@ class Liberty4Pro(unittest.TestCase):
     UUID = "0cf12d31-fac3-4553-bd80-d6832e7b3954"
     DECOY = [0x02, 0x50, 0x01, 0x01, 0x00, 0x05]
     BLOCK = [0x01, 0x01, 0x00, 0x00, 0xFF]
+
+    def test_case_positions(self):
+        s = Session(self.UUID, positions=True)
+        for frame, position, mode in [
+            ("09ff00000106010f0001010000ff20", 1, "ambient"),
+            ("09ff00000106010f0001020000ff21", 2, "ambient"),
+            ("09ff00000106010f0001030000ff22", 3, "ambient"),
+            ("09ff00000106010f0001040000ff23", 4, "ambient"),
+            ("09ff00000106010f0001050000ff24", 5, "ambient"),
+            ("09ff00000106010f0002060000ff26", "normal", "off"),
+            ("09ff00000106010f0000070000ff25", 6, "anc"),
+            ("09ff00000106010f0000080000ff26", 7, "anc"),
+            ("09ff00000106010f0000090000ff27", 8, "anc"),
+            ("09ff00000106010f00000a0000ff28", 9, "anc"),
+            ("09ff00000106010f00000b0000ff29", 10, "anc"),
+        ]:
+            s.receive(bytes.fromhex(frame))
+            self.assertEqual((s.lines[-1]["position"], s.lines[-1]["mode"]), (position, mode))
+        for command in ("position 0", "position 11", "position invalid", "level 3", "wind on"):
+            s.command(command)
+        self.assertEqual(s.frames, [])
+
+    def test_paired_writes(self):
+        capture = Path(__file__).resolve().parents[1] / "docs/captures/soundcore-liberty-4-pro-slider.txt"
+        runs = capture.read_text().split("# Paired writes begin.")[1].split("\n# ")[:10]
+        commands = ["position 7", "position 10", "position normal", "position 3", "position 1",
+                    "position 7", "set anc", "set off", "position 3", "set ambient"]
+        for run, command, expected in zip(runs, commands, [7, 10, "normal", 3, 1] * 2, strict=True):
+            s = Session(self.UUID, positions=True)
+            lines = run.splitlines()
+            replies = [bytes.fromhex(line.split()[-1]) for line in lines
+                       if "<<< raw 09ff0000010601" in line]
+            sent = next(bytes.fromhex(line.split()[-1]) for line in lines if ">>> set-" in line)
+            state = next(bytes.fromhex(line.split()[-1]) for line in lines
+                         if "<<< raw 09ff0000010101" in line)
+            query = bytes.fromhex("08ee00000006010a0007")
+            s.receive(state)
+            s.command(command)
+            self.assertEqual(s.frames, [query])
+            self.assertEqual(s.lines, [])
+            s.receive(replies[0])
+            s.command(command)
+            self.assertEqual(s.frames, [query, sent])
+            s.receive(bytes.fromhex("09ff00000106810a009a"))
+            self.assertEqual(len(s.lines), 1)
+            s.fire()
+            self.assertEqual(s.frames, [query, sent, query])
+            s.receive(replies[1])
+            self.assertEqual(s.lines[-1]["position"], expected)
 
     def state(self):
         body = bytearray(state_payload(165, 71, self.DECOY))

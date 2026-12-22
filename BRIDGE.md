@@ -171,6 +171,16 @@ they report the mode that was set, and asks again every 10 s besides. Exit 3
 means the mode get went unanswered twice.
 
 
+### Soundcore Liberty 4 Pro extension
+
+The panel requests `soundcore-bridge <address> --positions` for the A3954
+UUID. Only its model row enables this option. Without it, the original
+mode-only session remains unchanged. With it, each mode report includes
+`position`, an integer 1–10 or the string `"normal"` between 5 and 6.
+`position <n>` and `position normal` work in every mode. The mode buttons
+send `set ambient`, `set off` and `set anc` for 1, Normal and 10 respectively.
+The bridge reports the device's readback after a write.
+
 ### JBL Tour Pro 3 extension
 
 `airoha-bridge <classic-address> "JBL Tour Pro 3"` opens the vendor RFCOMM

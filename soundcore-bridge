@@ -103,15 +103,14 @@ MODELS = {
               "dial": False},
     # Liberty 4 Pro (A3954) — slimizwastaken, verified on hardware 2026-12-03.
     # A 165-byte state with the block at 125, five bytes wide: [mode, noise
-    # slider, automatic pressure update, wind bits, 0xff]. 06 01 is answered
+    # slider, automatic pressure update, wind bits, case-dependent byte]. 06 01 is answered
     # with the same five, and its wind byte carries the suppression switch
     # alone: the state's 0x67 (switch, detected and status bits) is answered
     # 00, and writing 0x67 back was seen to leave the mode unchanged.
     # So the reply stands over the state, as it does for every other row.
-    # Byte 4 is a constant and there is no byte 5, so the row reports neither
-    # an ambient level nor a wind switch.
+    # One position spans Ambient, Normal and ANC, separate from the wind dial.
     "b3954": {"name": "Liberty 4 Pro", "offset": 125, "width": 5, "query": True,
-              "dial": False},
+              "dial": False, "positions": True},
 }
 # A model nobody has held is read at the Space 2's offset and then asked, so
 # a block that sits elsewhere is corrected by the reply before anyone clicks.
@@ -123,7 +122,7 @@ AVAILABLE = ["off", "anc", "ambient"]
 
 ADDRESS = re.compile(r"^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
 
-USAGE = "usage: soundcore-bridge <classic-address>"
+USAGE = "usage: soundcore-bridge <classic-address> [--positions]"
 
 EXIT_TRANSIENT = 1
 EXIT_UNSUPPORTED = 3
@@ -188,8 +187,16 @@ def find_device_path_and_uuid(bus, address):
     return None, None
 
 
+# Each pair is (mode byte, slider byte). The case skips Normal in its numbering.
+POSITIONS = {n: (0, n + 1) if n > 5 else (1, n) for n in range(1, 11)}
+POSITIONS["normal"] = (2, 6)
+POSITION_BY_PAIR = {pair: pos for pos, pair in POSITIONS.items()}
+
+
 class Bridge:
-    def __init__(self, bus, address, loop):
+    def __init__(self, bus, address, loop, positions=False):
+        self.positions = positions
+        self.position_reply = None
         self.bus = bus
         self.address = address
         self.loop = loop
@@ -380,6 +387,12 @@ class Bridge:
     def on_packet(self, cmd, body):
         if cmd == CMD_STATE_UPDATE:
             self.handshake_seen = True
+            if self.positions and self.model.get("positions"):
+                # State can include wind status bits. Use only the clean reply.
+                if not self.mode_seen:
+                    GLib.timeout_add(GET_TIMEOUT, self.on_get_timeout)
+                self.write(make_packet(CMD_SOUND_MODES_NOTIFY))
+                return
             # The sound-mode bytes sit where this model's row says, as wide
             # as the row says.
             at = self.model["offset"]
@@ -401,6 +414,10 @@ class Bridge:
             if self.model["query"]:
                 self.write(make_packet(CMD_SOUND_MODES_NOTIFY))
         elif cmd == CMD_SOUND_MODES_NOTIFY:
+            if self.positions and self.model.get("positions"):
+                if len(body) != 5 or tuple(body[:2]) not in POSITION_BY_PAIR:
+                    return
+                self.position_reply = body
             self.query_answered = True
             width = self.model.get("width", 6)
             if len(body) >= 1:
@@ -430,6 +447,8 @@ class Bridge:
         if self.has_dial():
             line["level"] = int(self.sound_mode_params[5])
             line["voice"] = bool(self.sound_mode_params[4])
+        if self.position_reply is not None:
+            line["position"] = POSITION_BY_PAIR[tuple(self.position_reply[:2])]
         if first or line != self.last_line:
             self.last_line = line
             emit(line)
@@ -452,6 +471,21 @@ class Bridge:
     def command(self, line):
         parts = line.strip().split()
         if not parts or not self.mode_seen:
+            return
+        if self.positions and self.model.get("positions"):
+            if len(parts) != 2 or self.position_reply is None:
+                return
+            if parts[0] == "set":
+                # Match the endpoints observed on mode changes.
+                position = {"ambient": 1, "off": "normal", "anc": 10}.get(parts[1].lower())
+            elif parts[0] == "position":
+                position = next((p for p in POSITIONS if str(p) == parts[1]), None)
+            else:
+                return
+            if position in POSITIONS:
+                body = bytes(POSITIONS[position]) + self.position_reply[2:]
+                self.write(make_packet(CMD_SOUND_MODES_SET, body))
+                self.confirm()
             return
         if parts[0] == "set" and len(parts) > 1:
             wanted = parts[1].lower()
@@ -529,7 +563,7 @@ def main():
         sys.exit(EXIT_TRANSIENT)
 
     loop = GLib.MainLoop()
-    bridge = Bridge(bus, address, loop)
+    bridge = Bridge(bus, address, loop, positions="--positions" in argv[1:])
 
     class Profile(dbus.service.Object):
         @dbus.service.method("org.bluez.Profile1", in_signature="", out_signature="")

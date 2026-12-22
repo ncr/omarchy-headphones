@@ -254,6 +254,15 @@ Item {
   // panel draws the dial and the voice switch on this, and nothing on a device
   // that never mentioned either.
   readonly property bool ambientControls: ancLive && ambientLevel >= 0
+  readonly property int soundIndex: Model.SOUND_POSITIONS.indexOf(ancState.position)
+
+  function setSoundIndex(index) {
+    var position = Model.SOUND_POSITIONS[index]
+    if (soundIndex < 0 || position === undefined || !classicLive(controlBackend)) return false
+    classicBridge.write("position " + position + "\n")
+    return true
+  }
+
   // A numeric ANC strength, on a row that has the slider (the JBL Tour Pro 3,
   // 1-7): the device's own figure while in ANC, -1 until it has said.
   readonly property int ancStrength: typeof ancState.strength === "number" ? ancState.strength : -1
@@ -827,7 +836,7 @@ Item {
     command: follower.classicBridgePath === ""
       ? ["true"]
       : [follower.classicBridgePath].concat(Model.bridgeArgs(follower.controlBackend, {
-          address: follower.address, uuid: follower.bridgeUuid, name: follower.reportedName }))
+          address: follower.address, uuids: follower.deviceUuids, uuid: follower.bridgeUuid, name: follower.reportedName }))
     stdinEnabled: true
     stdout: SplitParser {
       onRead: function(line) { follower.applyAncLine(line) }

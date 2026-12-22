@@ -1777,3 +1777,13 @@ Deno.test("a custom mode name from the device can never read as rich text", () =
     ["ANC", "‹img src=\"http://evil/x.png\"›", "‹b›Run‹/b›"]);
   for (const o of options) assertEquals(/[<>]/.test(o.label + o.tooltip), false);
 });
+
+Deno.test("Liberty 4 Pro uses the case scale with Normal between 5 and 6", () => {
+  const args = (suffix) => Model.bridgeArgs("soundcore", {
+    address: "7C:E9:13:10:E0:FE", uuids: [Model.SOUNDCORE_UUID_PREFIX + suffix],
+  });
+  assertEquals(args("B3954"), ["7C:E9:13:10:E0:FE", "--positions"]);
+  assertEquals(args("b3957"), ["7C:E9:13:10:E0:FE"]);
+  assertEquals(Model.SOUND_POSITIONS.map((_, i) => Model.positionLabel(i)),
+    ["1", "2", "3", "4", "5", "Normal", "6", "7", "8", "9", "10"]);
+});

@@ -634,6 +634,7 @@ var BACKENDS = [
     uuids: [CSR_GAIA_UUID], args: ["address"] },
   { name: "soundcore", bridge: "soundcore-bridge",
     uuidPrefix: SOUNDCORE_UUID_PREFIX, args: ["address"],
+    positionUuid: SOUNDCORE_UUID_PREFIX + "b3954",
     ambient: { min: 1, max: 5, voice: "Wind noise reduction", command: "wind", key: "Wind" } },
   { name: "oppo", bridge: "oppo-bridge",
     uuids: [OPPO_HEYMELODY_UUID], args: ["address"] },
@@ -789,7 +790,18 @@ function bridgeArgs(backend, values) {
   var known = values || {}
   var out = []
   for (var i = 0; i < row.args.length; i++) out.push(str(known[row.args[i]]))
+  if (row.positionUuid && (known.uuids || []).some(function(id) {
+    return str(id).trim().toLowerCase() === row.positionUuid
+  })) out.push("--positions")
   return out
+}
+
+// Equal spacing on the panel, with Normal between the two numbered halves.
+var SOUND_POSITIONS = [1, 2, 3, 4, 5, "normal", 6, 7, 8, 9, 10]
+
+function positionLabel(index) {
+  var position = SOUND_POSITIONS[index]
+  return position === "normal" ? "Normal" : String(position)
 }
 
 // The hero's rotating lines for this device: all of them where the panel
