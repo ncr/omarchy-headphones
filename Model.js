@@ -634,7 +634,8 @@ var BACKENDS = [
     uuids: [CSR_GAIA_UUID], args: ["address"] },
   { name: "soundcore", bridge: "soundcore-bridge",
     uuidPrefix: SOUNDCORE_UUID_PREFIX, args: ["address"],
-    positionUuid: SOUNDCORE_UUID_PREFIX + "b3954",
+    modeLevelsUuid: SOUNDCORE_UUID_PREFIX + "b3954",
+    strength: { min: 1, max: 5 },
     ambient: { min: 1, max: 5, voice: "Wind noise reduction", command: "wind", key: "Wind" } },
   { name: "oppo", bridge: "oppo-bridge",
     uuids: [OPPO_HEYMELODY_UUID], args: ["address"] },
@@ -790,19 +791,7 @@ function bridgeArgs(backend, values) {
   var known = values || {}
   var out = []
   for (var i = 0; i < row.args.length; i++) out.push(str(known[row.args[i]]))
-  if (row.positionUuid && (known.uuids || []).some(function(id) {
-    return str(id).trim().toLowerCase() === row.positionUuid
-  })) out.push("--positions")
   return out
-}
-
-// Equal spacing on the panel, with Normal between the two numbered halves.
-var SOUND_POSITIONS = [1, 2, 3, 4, 5, "normal", 6, 7, 8, 9, 10]
-
-function positionLabel(index) {
-  var position = SOUND_POSITIONS[index]
-  if (position === "normal") return "Normal"
-  return (position <= 5 ? "Transparency " : "ANC ") + position
 }
 
 // The hero's rotating lines for this device: all of them where the panel
@@ -815,6 +804,14 @@ function heroPhrases(all, aboutModes, hasModes) {
   return out.length > 0 ? out : all
 }
 
+// A device whose level and strength are reported only for its current mode.
+function modeScopedLevels(backend, uuids) {
+  var row = backendRow(backend)
+  return !!(row && row.modeLevelsUuid && (uuids || []).some(function(id) {
+    return str(id).trim().toLowerCase() === row.modeLevelsUuid
+  }))
+}
+
 // The Ambient dial's range and the switch's name on this backend.
 function ambientRange(backend) {
   var row = backendRow(backend)
@@ -822,13 +819,14 @@ function ambientRange(backend) {
 }
 
 // The ANC strength slider's range on this backend, or null for a row with none.
-function strengthRange(backend) {
+function strengthRange(backend, uuids) {
   var row = backendRow(backend)
+  if (row && row.modeLevelsUuid && !modeScopedLevels(backend, uuids)) return null
   return row && row.strength ? row.strength : null
 }
 
-function hasStrengthSlider(backend) {
-  return strengthRange(backend) !== null
+function hasStrengthSlider(backend, uuids) {
+  return strengthRange(backend, uuids) !== null
 }
 
 // Whether this backend's row has an Ambient dial to write (Sony, Soundcore).
@@ -1049,8 +1047,7 @@ function streamCase(reading, bridgeUp, state) {
 // the name its row gives it. Custom modes come last, under the name the
 // device reported for each (`modeLabels` on the bridge's line), with a key
 // picked from that name so two of them never share one.
-function modeOptions(available, backend, reported, soundScale) {
-  if (soundScale) return []
+function modeOptions(available, backend, reported) {
   var row = backendRow(backend)
   var labels = row && row.modeLabels ? row.modeLabels : {}
   var named = reported && typeof reported === "object" ? reported : {}
@@ -1082,7 +1079,6 @@ function modeOptions(available, backend, reported, soundScale) {
 // The mode buttons as rows: one row up to four, else rows of three, so a
 // headset with many custom modes wraps instead of squeezing one long row.
 function modeRows(options) {
-  if (!options.length) return []
   if (options.length <= 4) return [options]
   var rows = []
   for (var i = 0; i < options.length; i += 3) rows.push(options.slice(i, i + 3))

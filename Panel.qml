@@ -146,10 +146,10 @@ Panel {
   readonly property int ambientLevel: current ? current.ambientLevel : -1
   readonly property bool ambientVoice: current ? current.ambientVoice : false
   readonly property bool ambientControls: current ? current.ambientControls : false
-  readonly property bool soundScale: !!current && current.soundIndex >= 0
-  readonly property int dialValue: !current ? -1 : soundScale ? current.soundIndex : current.ancStrength
-  readonly property int dialMin: soundScale || !current ? 0 : current.strengthMin
-  readonly property int dialMax: soundScale ? Model.SOUND_POSITIONS.length - 1 : current ? current.strengthMax : 0
+  readonly property int ancStrength: current ? current.ancStrength : -1
+  readonly property bool strengthControls: current ? current.strengthControls : false
+  readonly property int strengthMin: current ? current.strengthMin : 0
+  readonly property int strengthMax: current ? current.strengthMax : 0
   // The dial's range and the switch's name, which differ by brand (Sony 0-20
   // and Focus on voice; Soundcore 1-5 and Wind noise reduction).
   readonly property int ambientMin: current ? current.ambientMin : 0
@@ -166,16 +166,18 @@ Panel {
   readonly property bool latencyEnabled: current ? current.latencyEnabled : false
   // The case's last reading, kept after the case closed (Nothing).
   readonly property bool caseStale: current ? current.caseStale : false
-  // The case slider selects the mode itself, so it needs no button row.
-  readonly property bool modeRowVisible: useModeControl && ancSupported && (soundScale || ancOptions.length > 0)
+  // The row is a control, so it appears only when there is something to control:
+  // the setting is on, the device has answered for its listening mode, and at
+  // least one of the modes it named is one this panel knows how to draw.
+  readonly property bool modeRowVisible: useModeControl && ancSupported && ancOptions.length > 0
   // The dial and the voice switch belong to Ambient, and to a device that has
   // them at all: a JBL pair's Ambient Aware is a mode with no amount to it, and
   // on a Sony the level is stored with the ambient setting — a dial drawn next
   // to Noise Cancelling would move a number nothing is listening to.
   readonly property bool ambientRowVisible: modeRowVisible && ambientControls && ancMode === "ambient"
-  // The case scale spans every mode. ANC strength exists only under ANC.
-  readonly property bool dialVisible: modeRowVisible && (soundScale ||
-    (!!current && current.strengthControls && ancMode === "anc"))
+  // The numeric ANC strength, on a device that has it: drawn under ANC only,
+  // like the Ambient dial under Ambient.
+  readonly property bool strengthRowVisible: modeRowVisible && strengthControls && ancMode === "anc"
   // The strengths are drawn whenever the device grades its ANC, whichever mode
   // it is in: unlike the dial, an unlit row of buttons claims nothing, and a
   // strength pressed from Off or Ambient turns ANC on at it — one press to any
@@ -193,9 +195,9 @@ Panel {
   // so holding ] walks up the dial rather than stepping off a figure the
   // headset has not caught up with.
   property int askedAmbientLevel: -1
-  // The same two for the case scale or ANC strength.
-  property int pendingDial: -1
-  property int askedDial: -1
+  // The same two for the ANC strength slider.
+  property int pendingStrength: -1
+  property int askedStrength: -1
 
   readonly property var summary: current ? current.summary : ({
     hasDevice: false, connected: false, name: "",
@@ -215,7 +217,7 @@ Panel {
 
   readonly property var ancOptions: Model.modeOptions(modesAvailable,
     current ? current.controlBackend : "",
-    current && current.ancState ? current.ancState.modeLabels : null, soundScale)
+    current && current.ancState ? current.ancState.modeLabels : null)
   readonly property var modeRows: Model.modeRows(ancOptions)
 
   // The strengths, on digits: every letter near the hand already means a mode
@@ -246,7 +248,7 @@ Panel {
     // they are named only then: a hint that listed them the rest of the time
     // would be offering keys that do nothing. Same for the strengths and the
     // latency switch.
-    if (dialVisible && !ambientRowVisible) parts.push(soundScale ? "[ ] Level" : "[ ] Strength")
+    if (strengthRowVisible && !ambientRowVisible) parts.push("[ ] Strength")
     if (ambientRowVisible) {
       parts.push("[ ] Level")
       if (ambientVoiceKey !== "") parts.push("f " + ambientVoiceKey)
@@ -384,19 +386,19 @@ Panel {
     return true
   }
 
-  function setDial(value) {
+  function setAncStrength(value) {
     if (!current) return false
-    pendingDial = Model.clamp(value, dialMin, dialMax)
-    askedDial = pendingDial
-    dialWrite.restart()
+    pendingStrength = Model.clamp(value, strengthMin, strengthMax)
+    askedStrength = pendingStrength
+    strengthWrite.restart()
     return true
   }
 
   // The brackets and the arrows step whichever of the two sliders is drawn.
   function stepLevel(delta) {
-    if (dialVisible) {
-      var from = askedDial >= 0 ? askedDial : dialValue
-      return setDial(from + delta)
+    if (strengthRowVisible) {
+      var from = askedStrength >= 0 ? askedStrength : ancStrength
+      return setAncStrength(from + delta)
     }
     return stepAmbientLevel(delta)
   }
@@ -464,18 +466,17 @@ Panel {
   onAmbientLevelChanged: askedAmbientLevel = -1
 
   Timer {
-    id: dialWrite
+    id: strengthWrite
     interval: 150
     repeat: false
     onTriggered: {
-      var value = root.pendingDial
-      root.pendingDial = -1
+      var value = root.pendingStrength
+      root.pendingStrength = -1
       if (value < 0) return
-      if (!root.current || !(root.soundScale ? root.current.setSoundIndex(value)
-                                           : root.current.setAncStrength(value))) root.askedDial = -1
+      if (!root.current || !root.current.setAncStrength(value)) root.askedStrength = -1
     }
   }
-  onDialValueChanged: askedDial = -1
+  onAncStrengthChanged: askedStrength = -1
 
   // A mode key, resolved against the same filtered list the buttons and the hint
   // are built from: a key for a mode this device does not offer is not a key at
@@ -516,15 +517,7 @@ Panel {
 
   // Walking to another device is opening its panel: the same rule applies to
   // whatever it last said as to the one the popup opened on.
-  function cancelDial() {
-    dialWrite.stop()
-    pendingDial = askedDial = -1
-  }
-
-  onCurrentChanged: {
-    cancelDial()
-    if (opened && current) current.refreshIfStale()
-  }
+  onCurrentChanged: if (opened && current) current.refreshIfStale()
 
   // A popup anchored to a button that is no longer drawn would float on its own
   // over the bar.
@@ -781,7 +774,6 @@ Panel {
 
           PanelSectionHeader {
             width: parent.width
-            visible: !root.soundScale
             text: "MODE"
             foreground: root.foreground
             fontFamily: root.fontFamily
@@ -919,22 +911,20 @@ Panel {
             }
           }
 
-          // ---- Liberty case scale or Tour Pro 3 ANC strength.
+          // ---- The numeric ANC strength: a slider under the mode buttons while
+          //      ANC is the mode, on a device that grades it in steps (Tour Pro 3).
           Column {
             width: parent.width
-            visible: root.dialVisible
+            visible: root.strengthRowVisible
             spacing: Style.space(6)
 
             Item {
               width: parent.width
-              implicitHeight: Math.max(dialLabel.implicitHeight, dialText.implicitHeight)
+              implicitHeight: Math.max(strengthLabel.implicitHeight, strengthValue.implicitHeight)
 
               Text {
-                id: dialLabel
-                text: root.soundScale ? "Ambient sound" : "ANC strength"
-                anchors.right: dialText.left
-                anchors.rightMargin: Style.space(6)
-                elide: Text.ElideRight
+                id: strengthLabel
+                text: "ANC strength"
                 color: root.foreground
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.body
@@ -943,9 +933,8 @@ Panel {
               }
 
               Text {
-                id: dialText
-                text: root.soundScale ? Model.positionLabel(Math.round(dialSlider.liveValue))
-                  : String(Math.round(dialSlider.liveValue))
+                id: strengthValue
+                text: String(Math.round(strengthSlider.liveValue))
                 textFormat: Text.PlainText
                 color: root.dim
                 font.family: root.fontFamily
@@ -956,45 +945,18 @@ Panel {
             }
 
             PanelSlider {
-              id: dialSlider
+              id: strengthSlider
               bar: root.bar
               width: parent.width
-              minimum: root.dialMin
-              maximum: root.dialMax
+              minimum: root.strengthMin
+              maximum: root.strengthMax
               step: 1
               integer: true
-              value: root.askedDial >= 0
-                ? root.askedDial
-                : Math.max(root.dialMin, root.dialValue)
+              value: root.askedStrength >= 0
+                ? root.askedStrength
+                : Math.max(root.strengthMin, root.ancStrength)
 
-              onMoved: function(value) { root.setDial(value) }
-            }
-
-            Item {
-              width: parent.width
-              visible: root.soundScale
-              implicitHeight: scaleStart.implicitHeight
-
-              Text {
-                id: scaleStart
-                text: "Transparency"
-                anchors.left: parent.left
-                color: root.dim
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.caption
-              }
-              Text {
-                text: "Normal"
-                anchors.horizontalCenter: parent.horizontalCenter
-                color: root.dim
-                font: scaleStart.font
-              }
-              Text {
-                text: "ANC"
-                anchors.right: parent.right
-                color: root.dim
-                font: scaleStart.font
-              }
+              onMoved: function(value) { root.setAncStrength(value) }
             }
           }
 
@@ -1495,7 +1457,7 @@ Panel {
       color: root.foreground
       font.family: root.fontFamily
       font.pixelSize: Style.font.body
-      width: root.soundScale && row.label === "Battery" ? implicitWidth : Math.ceil(labelMetrics.width)
+      width: Math.ceil(labelMetrics.width)
       elide: Text.ElideRight
       anchors.left: rowGlyph.right
       anchors.leftMargin: Style.spacing.md

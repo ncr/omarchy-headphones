@@ -2080,21 +2080,24 @@ state  ... 44 44 33 | 01 01 00 00 ff | 01 ff 00 00 00 ...
 `06 01` is answered with the same five bytes. The order, from
 [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30)'s A3954 parser and the
 Soundcore app's `A3954CmdService.M0`, is `[mode, noise slider, automatic
-pressure update, wind bits, case-dependent byte]`. The six-byte models'
-`level`, `voice` and `wind` commands stay disabled here.
+pressure update, wind bits, case-dependent byte]`. The five-byte row has its
+own level encoding. Wind noise reduction writes remain unconfirmed.
 
-#### One scale through Normal
+#### Ambient level and ANC strength
 
 The [slider session](docs/captures/soundcore-liberty-4-pro-slider.txt) pairs
 case settings with `06 01` replies. The case counts ten settings and leaves
-Normal unnumbered. The wire counts eleven. The panel uses the slider alone
-for this model. `[` and `]` step through Normal between 5 and 6.
+Normal unnumbered. The panel keeps Off, ANC and Ambient buttons and shows
+the active mode’s level when the reply contains a recognised slider byte.
 
-| Case | Mode byte | Slider byte (hex) |
-|---|---|---|
-| Transparency 1–5 | `01` | `01`–`05` |
-| Normal (Off) | `02` | `06` |
-| ANC 6–10 | `00` | `07`–`0b` |
+| Case | Mode byte | Slider byte (hex) | Bridge report |
+|---|---|---|---|
+| Transparency 1–5 | `01` | `01`–`05` | `level` 1–5 |
+| Normal (Off) | `02` | any | Off |
+| ANC 6–10 | `00` | `07`–`0b` | `strength` 1–5 |
+
+The original capture also contains `02 01 00 00 ff`, which reports Off.
+An unrecognised slider byte still reports the mode without a level.
 
 Case readings covered all ten positions and Normal. At Ambient 1,
 byte 4 was `ff` with the case open and `00` after closing it. Its full
@@ -2103,9 +2106,13 @@ meaning is unknown. Copy bytes 2–4 from the latest complete `06 01` reply.
 Changing only the slider from Ambient 1 to 2 worked. Sending `01 08 00 00 ff`
 from Ambient 2 paired Ambient with an ANC value. The buds acknowledged it
 and returned `01 01 00 00 ff` in both queries, a reset to Ambient 1.
-Write mode and position together. ANC 7 (`00 08`), ANC 10 (`00 0b`),
+Level and strength writes carry the mode and slider together and are accepted
+only in Ambient and ANC, respectively. ANC 7 (`00 08`), ANC 10 (`00 0b`),
 Normal (`02 06`), Ambient 3 (`01 03`) and restoration to Ambient 1 (`01 01`)
-all read back as requested with both endings.
+all read back as requested with both endings. Mode button writes retain the
+original encoding: replace only byte 0 of the current block. The new bridge
+commands use the same-mode level writes from the capture; live verification
+of the revised panel and bridge is pending.
 
 The state's wind byte is not the switch alone. One session began with
 `01 01 00 67 ff` at 125 (suppression, detected and status bits together) while
@@ -2125,7 +2132,7 @@ for every other row.
 ```
 
 No `06 01` arrives on its own after a write, so the row asks again 400 ms
-after each `set`.
+after each `set`, `level` or `strength`.
 
 #### What was verified on the hardware
 

@@ -10,7 +10,6 @@ No hardware and no D-Bus: the bridge's only two effects on the world are
 `write()` and `emit()`, and both are captured.
 """
 import unittest
-from pathlib import Path
 
 from tests import harness
 
@@ -42,9 +41,9 @@ class Session(harness.Session):
     — the command pair and the body, wrapped the way the device wraps them.
     "sent" is every whole frame the bridge wrote, as hex."""
 
-    def __init__(self, uuid, positions=False):
+    def __init__(self, uuid):
         super().__init__(bridge_module)
-        self.bridge = bridge_module.Bridge(None, "84:9D:4B:B0:2D:00", harness.FakeLoop(), positions=positions)
+        self.bridge = bridge_module.Bridge(None, "84:9D:4B:B0:2D:00", harness.FakeLoop())
         self.bridge.model = bridge_module.model_for(uuid)
         self.bridge.write = self.frames.append
 
@@ -57,7 +56,23 @@ class Session(harness.Session):
                              harness.hexbytes(spec.get("body", ""))))
 
 
-harness.pin_tests(globals(), "soundcore-bridge", Session)
+def pin_session(uuid, full_levels=False):
+    session = Session(uuid)
+    if session.bridge.model.get("mode_levels") and not full_levels:
+        # The original A3954 pin freezes mode-only stdout. Preserve its
+        # exact mode sequence and wire assertions while the new pin checks
+        # the expanded reports, including changes within a single mode.
+        def emit_mode(line):
+            mode_line = {key: value for key, value in line.items()
+                         if key not in ("level", "strength")}
+            if not session.lines or session.lines[-1] != mode_line:
+                session.lines.append(mode_line)
+
+        bridge_module.emit = emit_mode
+    return session
+
+
+harness.pin_tests(globals(), "soundcore-bridge", pin_session)
 
 
 class ModelLookup(unittest.TestCase):
@@ -220,54 +235,40 @@ class Liberty4Pro(unittest.TestCase):
     DECOY = [0x02, 0x50, 0x01, 0x01, 0x00, 0x05]
     BLOCK = [0x01, 0x01, 0x00, 0x00, 0xFF]
 
-    def test_case_positions(self):
-        s = Session(self.UUID, positions=True)
-        for frame, position, mode in [
-            ("09ff00000106010f0001010000ff20", 1, "ambient"),
-            ("09ff00000106010f0001020000ff21", 2, "ambient"),
-            ("09ff00000106010f0001030000ff22", 3, "ambient"),
-            ("09ff00000106010f0001040000ff23", 4, "ambient"),
-            ("09ff00000106010f0001050000ff24", 5, "ambient"),
-            ("09ff00000106010f0002060000ff26", "normal", "off"),
-            ("09ff00000106010f0000070000ff25", 6, "anc"),
-            ("09ff00000106010f0000080000ff26", 7, "anc"),
-            ("09ff00000106010f0000090000ff27", 8, "anc"),
-            ("09ff00000106010f00000a0000ff28", 9, "anc"),
-            ("09ff00000106010f00000b0000ff29", 10, "anc"),
-        ]:
-            s.receive(bytes.fromhex(frame))
-            self.assertEqual((s.lines[-1]["position"], s.lines[-1]["mode"]), (position, mode))
-        for command in ("position 0", "position 11", "position invalid", "level 3", "wind on"):
+    def test_off_with_retained_slider(self):
+        s = Session(self.UUID)
+        # Observed in docs/captures/soundcore-liberty-4-pro.txt.
+        s.device({"cmd": "06 01", "body": "02 01 00 00 ff"})
+        self.assertEqual(s.lines[-1], {"modes": True, "mode": "off",
+                                       "available": ["off", "anc", "ambient"]})
+        for command in ("level 3", "strength 3", "wind on", "voice on"):
             s.command(command)
         self.assertEqual(s.frames, [])
 
-    def test_paired_writes(self):
-        capture = Path(__file__).resolve().parents[1] / "docs/captures/soundcore-liberty-4-pro-slider.txt"
-        runs = capture.read_text().split("# Paired writes begin.")[1].split("\n# ")[:10]
-        commands = ["position 7", "position 10", "position normal", "position 3", "position 1",
-                    "position 7", "set anc", "set off", "position 3", "set ambient"]
-        for run, command, expected in zip(runs, commands, [7, 10, "normal", 3, 1] * 2, strict=True):
-            s = Session(self.UUID, positions=True)
-            lines = run.splitlines()
-            replies = [bytes.fromhex(line.split()[-1]) for line in lines
-                       if "<<< raw 09ff0000010601" in line]
-            sent = next(bytes.fromhex(line.split()[-1]) for line in lines if ">>> set-" in line)
-            state = next(bytes.fromhex(line.split()[-1]) for line in lines
-                         if "<<< raw 09ff0000010101" in line)
-            query = bytes.fromhex("08ee00000006010a0007")
-            s.receive(state)
+    def test_unknown_slider_keeps_mode(self):
+        s = Session(self.UUID)
+        # Synthetic out-of-range pairs: the mode is still authoritative.
+        for body, mode in (("01 06 00 00 ff", "ambient"),
+                           ("00 01 00 00 ff", "anc")):
+            s.device({"cmd": "06 01", "body": body})
+            self.assertEqual(s.lines[-1], {"modes": True, "mode": mode,
+                                           "available": ["off", "anc", "ambient"]})
+
+    def test_mode_scoped_commands(self):
+        s = Session(self.UUID)
+        s.receive(inbound((0x01, 0x01), self.state()))
+        query = bridge_module.make_packet(bridge_module.CMD_SOUND_MODES_NOTIFY)
+        s.command("level 2")
+        self.assertEqual(s.frames, [query])
+        s.device({"cmd": "06 01", "body": "01 01 00 00 ff"})
+        for command in ("strength 2", "level 0", "level 6", "level invalid",
+                        "level 2.5", "wind on", "voice on"):
             s.command(command)
-            self.assertEqual(s.frames, [query])
-            self.assertEqual(s.lines, [])
-            s.receive(replies[0])
+        self.assertEqual(s.frames, [query])
+        s.device({"cmd": "06 01", "body": "00 08 00 00 ff"})
+        for command in ("level 2", "strength 0", "strength 6", "strength invalid"):
             s.command(command)
-            self.assertEqual(s.frames, [query, sent])
-            s.receive(bytes.fromhex("09ff00000106810a009a"))
-            self.assertEqual(len(s.lines), 1)
-            s.fire()
-            self.assertEqual(s.frames, [query, sent, query])
-            s.receive(replies[1])
-            self.assertEqual(s.lines[-1]["position"], expected)
+        self.assertEqual(s.frames, [query])
 
     def state(self):
         body = bytearray(state_payload(165, 71, self.DECOY))
