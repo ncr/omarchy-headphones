@@ -270,6 +270,17 @@ class Liberty4Pro(unittest.TestCase):
             s.command(command)
         self.assertEqual(s.frames, [query])
 
+    def test_ambient_level_inverts_case_slider(self):
+        s = Session(self.UUID)
+        for slider, level in ((1, 5), (2, 4), (3, 3), (4, 2), (5, 1)):
+            with self.subTest(slider=slider, level=level):
+                body = bytes([0x01, slider, 0x00, 0x00, 0xFF])
+                s.receive(inbound((0x06, 0x01), body))
+                self.assertEqual(s.lines[-1]["level"], level)
+                s.command(f"level {level}")
+                self.assertEqual(s.frames[-1], bridge_module.make_packet(
+                    bridge_module.CMD_SOUND_MODES_SET, body))
+
     def state(self):
         body = bytearray(state_payload(165, 71, self.DECOY))
         body[125:130] = bytes(self.BLOCK)

@@ -78,7 +78,9 @@ CMD_SOUND_MODES_SET = (0x06, 0x81)
 #            and the ambient level, so the row reports neither and takes no
 #            `level`, `voice` or `wind` command. A row that does not say keeps
 #            the six-byte reading: both, whenever the block is six bytes wide
-#   mode_levels  the A3954 reports its mode-specific level from byte 1 of 06 01
+#   mode_levels  the A3954 case slider runs from max transparency (01) through
+#                Normal (06) to max ANC (0b); Ambient level is 6 - byte 1 of
+#                06 01, ANC strength is byte 1 - 6
 MODELS = {
     # Space 2 — Sovego, PR #3. Never asked 06 01: it emits one unprompted
     # after a mode change, but whether it answers a request is untested.
@@ -109,7 +111,8 @@ MODELS = {
     # alone: the state's 0x67 (switch, detected and status bits) is answered
     # 00, and writing 0x67 back was seen to leave the mode unchanged.
     # So the reply stands over the state, as it does for every other row.
-    # Byte 1 gives the level within the active mode. The wind switch is
+    # Byte 1 gives the slider position; higher panel levels mean more
+    # transparency or stronger ANC within the active mode. The wind switch is
     # unconfirmed.
     "b3954": {"name": "Liberty 4 Pro", "offset": 125, "width": 5, "query": True,
               "dial": False, "mode_levels": True},
@@ -438,7 +441,7 @@ class Bridge:
         if self.level_reply is not None:
             slider = self.level_reply[1]
             if self.mode == "ambient" and 1 <= slider <= 5:
-                line["level"] = slider
+                line["level"] = 6 - slider
             elif self.mode == "anc" and 7 <= slider <= 11:
                 line["strength"] = slider - 6
         if first or line != self.last_line:
@@ -481,7 +484,7 @@ class Bridge:
             except ValueError:
                 return
             if 1 <= value <= 5:
-                slider = value if expected == "ambient" else value + 6
+                slider = 6 - value if expected == "ambient" else value + 6
                 body = bytes([BYTE_FROM_MODE[expected], slider]) + self.level_reply[2:]
                 self.write(make_packet(CMD_SOUND_MODES_SET, body))
                 self.confirm()

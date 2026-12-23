@@ -179,8 +179,13 @@ The A3954 UUID selects the five-byte model row in `soundcore-bridge`.
 The bridge reports the mode and, from a complete `06 01` reply, `level` 1–5
 while in Ambient or `strength` 1–5 while in ANC when the slider byte is
 recognised. Off carries neither. `level <n>` works in Ambient only and
-`strength <n>` in ANC only. Each writes the mode and slider together,
-preserving bytes 2–4 of the latest complete reply, and asks `06 01` again
+`strength <n>` in ANC only. The case's linear slider runs from maximum
+transparency (`01`) through Normal (`06`) to maximum ANC (`0b`). Ambient
+reports `level = 6 - slider` and `level <n>` writes `6 - n`, so panel level 5
+is most transparent, matching the other Soundcore models. ANC reports
+`strength = slider - 6` and `strength <n>` writes `n + 6`. Each writes the
+mode and slider together, preserving bytes 2–4 of the latest complete reply,
+and asks `06 01` again
 before reporting the level. The original `set` commands retain their
 mode-only writes. The wind switch is unavailable.
 
