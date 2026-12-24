@@ -246,6 +246,7 @@ Item {
   readonly property bool latencyEnabled: latencyKnown && ancState.latency === true
   // Ambient detail, Sony only: how much of the room comes through (0-20) and
   // whether voices are lifted out of it. -1 and false mean "not said".
+  readonly property bool modeScopedLevels: Model.modeScopedLevels(controlBackend, deviceUuids)
   readonly property int ambientLevel: typeof ancState.level === "number" ? ancState.level : -1
   readonly property bool ambientVoice: ancState.voice === true
   // Whether this device has the two Ambient extras at all, which is decided by
@@ -257,7 +258,7 @@ Item {
   // A numeric ANC strength, on a row that has the slider (the JBL Tour Pro 3,
   // 1-7): the device's own figure while in ANC, -1 until it has said.
   readonly property int ancStrength: typeof ancState.strength === "number" ? ancState.strength : -1
-  readonly property var strengthRange: Model.strengthRange(controlBackend)
+  readonly property var strengthRange: Model.strengthRange(controlBackend, deviceUuids)
   readonly property int strengthMin: strengthRange ? strengthRange.min : 0
   readonly property int strengthMax: strengthRange ? strengthRange.max : 0
   readonly property bool strengthControls: ancLive && strengthRange !== null && ancStrength >= 0
@@ -307,8 +308,8 @@ Item {
   readonly property var ambientRange: Model.ambientRange(controlBackend)
   readonly property int ambientMin: ambientRange.min
   readonly property int ambientMax: ambientRange.max
-  readonly property string ambientVoiceLabel: ambientRange.voice
-  readonly property string ambientVoiceKey: ambientRange.key
+  readonly property string ambientVoiceLabel: modeScopedLevels ? "" : ambientRange.voice
+  readonly property string ambientVoiceKey: modeScopedLevels ? "" : ambientRange.key
 
   readonly property int bluezLevel: Model.batteryLevel(device)
   // The bar carries one number: the headset's own figure where there is only
@@ -410,6 +411,7 @@ Item {
                    "ancLevel", "ancLevels", "latency", "battery"]
     for (var i = 0; i < carried.length; i++) {
       var key = carried[i]
+      if (modeScopedLevels && (key === "level" || key === "strength")) continue
       if (parsed[key] === undefined && ancState[key] !== undefined) parsed[key] = ancState[key]
     }
     var wasWorn = ancState.worn
@@ -553,6 +555,7 @@ Item {
   // Cancelling is on changes nothing.
   function setAmbientLevel(value) {
     if (!Model.hasAmbientDial(controlBackend) || !classicLive(controlBackend)) return false
+    if (modeScopedLevels && (ancMode !== "ambient" || !ambientControls)) return false
     var level = Math.max(ambientMin, Math.min(ambientMax, Math.round(Number(value))))
     if (!isFinite(level)) return false
     classicBridge.write("level " + level + "\n")
@@ -563,8 +566,8 @@ Item {
   // only while the device is in ANC and prints what the device says after;
   // outside ANC it is "unavailable" here too, not an "ok" the bridge drops.
   function setAncStrength(value) {
-    if (!Model.hasStrengthSlider(controlBackend) || !classicLive(controlBackend)) return false
-    if (ancMode !== "anc") return false
+    if (!Model.hasStrengthSlider(controlBackend, deviceUuids) || !classicLive(controlBackend)) return false
+    if (ancMode !== "anc" || (modeScopedLevels && !strengthControls)) return false
     var level = Math.max(strengthMin, Math.min(strengthMax, Math.round(Number(value))))
     if (!isFinite(level)) return false
     classicBridge.write("strength " + level + "\n")
@@ -575,7 +578,7 @@ Item {
   // row's bridge reads for the switch is the row's.
   function setAmbientVoice(on) {
     var command = ambientRange.command
-    if (!command || !classicLive(controlBackend)) return false
+    if (modeScopedLevels || !command || !classicLive(controlBackend)) return false
     classicBridge.write(command + " " + (on ? "on" : "off") + "\n")
     return true
   }

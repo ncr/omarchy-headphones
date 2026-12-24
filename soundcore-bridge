@@ -78,6 +78,9 @@ CMD_SOUND_MODES_SET = (0x06, 0x81)
 #            and the ambient level, so the row reports neither and takes no
 #            `level`, `voice` or `wind` command. A row that does not say keeps
 #            the six-byte reading: both, whenever the block is six bytes wide
+#   mode_levels  the A3954 case slider runs from max transparency (01) through
+#                Normal (06) to max ANC (0b); Ambient level is 6 - byte 1 of
+#                06 01, ANC strength is byte 1 - 6
 MODELS = {
     # Space 2 — Sovego, PR #3. Never asked 06 01: it emits one unprompted
     # after a mode change, but whether it answers a request is untested.
@@ -103,15 +106,16 @@ MODELS = {
               "dial": False},
     # Liberty 4 Pro (A3954) — slimizwastaken, verified on hardware 2026-12-03.
     # A 165-byte state with the block at 125, five bytes wide: [mode, noise
-    # slider, automatic pressure update, wind bits, 0xff]. 06 01 is answered
-    # with the same five, and its wind byte carries the suppression switch
+    # slider, automatic pressure update, wind bits, case-dependent byte].
+    # 06 01 is answered with the same five, and its wind byte carries the suppression switch
     # alone: the state's 0x67 (switch, detected and status bits) is answered
     # 00, and writing 0x67 back was seen to leave the mode unchanged.
     # So the reply stands over the state, as it does for every other row.
-    # Byte 4 is a constant and there is no byte 5, so the row reports neither
-    # an ambient level nor a wind switch.
+    # Byte 1 gives the slider position; higher panel levels mean more
+    # transparency or stronger ANC within the active mode. The wind switch is
+    # unconfirmed.
     "b3954": {"name": "Liberty 4 Pro", "offset": 125, "width": 5, "query": True,
-              "dial": False},
+              "dial": False, "mode_levels": True},
 }
 # A model nobody has held is read at the Space 2's offset and then asked, so
 # a block that sits elsewhere is corrected by the reply before anyone clicks.
@@ -208,6 +212,7 @@ class Bridge:
         # Set once the device has answered a 06 01 of its own accord or on
         # request. Only those devices are asked again after a write.
         self.query_answered = False
+        self.level_reply = None
         self.mode_seen = False
         self.mode = ""
         self.last_line = None
@@ -380,6 +385,7 @@ class Bridge:
     def on_packet(self, cmd, body):
         if cmd == CMD_STATE_UPDATE:
             self.handshake_seen = True
+            self.level_reply = None
             # The sound-mode bytes sit where this model's row says, as wide
             # as the row says.
             at = self.model["offset"]
@@ -401,6 +407,8 @@ class Bridge:
             if self.model["query"]:
                 self.write(make_packet(CMD_SOUND_MODES_NOTIFY))
         elif cmd == CMD_SOUND_MODES_NOTIFY:
+            if self.model.get("mode_levels"):
+                self.level_reply = body if len(body) == 5 else None
             self.query_answered = True
             width = self.model.get("width", 6)
             if len(body) >= 1:
@@ -430,6 +438,12 @@ class Bridge:
         if self.has_dial():
             line["level"] = int(self.sound_mode_params[5])
             line["voice"] = bool(self.sound_mode_params[4])
+        if self.level_reply is not None:
+            slider = self.level_reply[1]
+            if self.mode == "ambient" and 1 <= slider <= 5:
+                line["level"] = 6 - slider
+            elif self.mode == "anc" and 7 <= slider <= 11:
+                line["strength"] = slider - 6
         if first or line != self.last_line:
             self.last_line = line
             emit(line)
@@ -460,6 +474,19 @@ class Bridge:
                 body = list(self.sound_mode_params)
                 body[0] = byte
                 self.write(make_packet(CMD_SOUND_MODES_SET, bytes(body)))
+                self.confirm()
+        elif self.model.get("mode_levels") and parts[0] in ("level", "strength"):
+            expected = "ambient" if parts[0] == "level" else "anc"
+            if len(parts) != 2 or self.mode != expected or self.level_reply is None:
+                return
+            try:
+                value = int(parts[1])
+            except ValueError:
+                return
+            if 1 <= value <= 5:
+                slider = 6 - value if expected == "ambient" else value + 6
+                body = bytes([BYTE_FROM_MODE[expected], slider]) + self.level_reply[2:]
+                self.write(make_packet(CMD_SOUND_MODES_SET, body))
                 self.confirm()
         elif parts[0] == "level" and len(parts) > 1:
             if not self.has_dial():

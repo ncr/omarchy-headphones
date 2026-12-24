@@ -634,6 +634,8 @@ var BACKENDS = [
     uuids: [CSR_GAIA_UUID], args: ["address"] },
   { name: "soundcore", bridge: "soundcore-bridge",
     uuidPrefix: SOUNDCORE_UUID_PREFIX, args: ["address"],
+    modeLevelsUuid: SOUNDCORE_UUID_PREFIX + "b3954",
+    strength: { min: 1, max: 5 },
     ambient: { min: 1, max: 5, voice: "Wind noise reduction", command: "wind", key: "Wind" } },
   { name: "oppo", bridge: "oppo-bridge",
     uuids: [OPPO_HEYMELODY_UUID], args: ["address"] },
@@ -802,6 +804,14 @@ function heroPhrases(all, aboutModes, hasModes) {
   return out.length > 0 ? out : all
 }
 
+// A device whose level and strength are reported only for its current mode.
+function modeScopedLevels(backend, uuids) {
+  var row = backendRow(backend)
+  return !!(row && row.modeLevelsUuid && (uuids || []).some(function(id) {
+    return str(id).trim().toLowerCase() === row.modeLevelsUuid
+  }))
+}
+
 // The Ambient dial's range and the switch's name on this backend.
 function ambientRange(backend) {
   var row = backendRow(backend)
@@ -809,13 +819,14 @@ function ambientRange(backend) {
 }
 
 // The ANC strength slider's range on this backend, or null for a row with none.
-function strengthRange(backend) {
+function strengthRange(backend, uuids) {
   var row = backendRow(backend)
+  if (row && row.modeLevelsUuid && !modeScopedLevels(backend, uuids)) return null
   return row && row.strength ? row.strength : null
 }
 
-function hasStrengthSlider(backend) {
-  return strengthRange(backend) !== null
+function hasStrengthSlider(backend, uuids) {
+  return strengthRange(backend, uuids) !== null
 }
 
 // Whether this backend's row has an Ambient dial to write (Sony, Soundcore).

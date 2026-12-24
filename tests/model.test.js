@@ -1777,3 +1777,17 @@ Deno.test("a custom mode name from the device can never read as rich text", () =
     ["ANC", "‹img src=\"http://evil/x.png\"›", "‹b›Run‹/b›"]);
   for (const o of options) assertEquals(/[<>]/.test(o.label + o.tooltip), false);
 });
+
+Deno.test("Liberty 4 Pro uses mode-scoped levels with the existing buttons", () => {
+  const ids = [Model.SOUNDCORE_UUID_PREFIX + "B3954"];
+  const otherIds = [Model.SOUNDCORE_UUID_PREFIX + "b3957"];
+  assertEquals(Model.modeScopedLevels("soundcore", ids), true);
+  assertEquals(Model.modeScopedLevels("soundcore", otherIds), false);
+  assertEquals(Model.strengthRange("soundcore", ids), { min: 1, max: 5 });
+  assertEquals(Model.strengthRange("soundcore", otherIds), null);
+  assertEquals(Model.strengthRange("airoha"), { min: 1, max: 7 });
+  assertEquals(Model.modeOptions(["off", "anc", "ambient"], "soundcore").map(o => o.value),
+    ["off", "anc", "ambient"]);
+  assertEquals(Model.bridgeArgs("soundcore", { address: "7C:E9:13:10:E0:FE", uuids: ids }),
+    ["7C:E9:13:10:E0:FE"]);
+});

@@ -45,7 +45,7 @@ device changed on its own. Flush after every line. Keys:
 | `level` | int | the Ambient dial — Sony 0-20, Soundcore 1-5, JBL Tour Pro 3 1-7; the range is the row's `ambient` in `BACKENDS`. Only on a device that has one |
 | `voice` | bool | the switch beside the dial — Focus on voice (Sony), wind noise reduction (Soundcore). Only with `level` |
 | `worn` | bool | a wear sensor: on the ears or not. Sent only after the device has said; a device that never says never carries the key |
-| `strength` | int | a numeric ANC strength while in ANC (JBL Tour Pro 3, 1-7); the range is the row's `strength` in `BACKENDS`. Only on a device that has one |
+| `strength` | int | a numeric ANC strength while in ANC (JBL Tour Pro 3, 1-7, Soundcore Liberty 4 Pro, 1-5); the range is the row's `strength` in `BACKENDS`. Only on a device that has one |
 | `modeLabels` | object | on a row with `customModes`: each `custom<index>` in `available` -> the name the device gives it. A custom mode without one is numbered by the panel ("Custom 1"). Not carried forward by `DeviceFollower.qml`, so send it on every line that lists custom modes |
 | `ancLevel` | string | how strong the noise cancelling is: `low` · `mid` · `high` · `adaptive` (Nothing). With `ancLevels` |
 | `ancLevels` | list | the strengths this device grades in, from the four above, weakest first |
@@ -56,7 +56,9 @@ Keys a line omits keep their last value in the shell (`applyAncLine` in
 `DeviceFollower.qml` carries `available`, `level`, `voice`, `worn`, `strength`,
 `ancLevel`, `ancLevels`, `latency` and `battery` forward), so a bridge that reports only
 what changed is read correctly — but a bridge that reports the whole state is
-simpler to pin, and every bridge here does.
+simpler to pin, and every bridge here does. For the Soundcore Liberty 4 Pro,
+`level` and `strength` describe only the current mode, so the follower clears
+those fields when absent.
 
 Report what the device said, not what was asked for: after a set, the
 device's own answer or notification is the source of truth, and a bridge does
@@ -67,7 +69,7 @@ not print the new mode on the strength of having sent it.
 ```
 set off | set anc | set ambient | set talkthru
 level <n>                        # the Ambient dial (Sony, Soundcore, JBL Tour Pro 3)
-strength <n>                     # numeric ANC strength, in ANC only (JBL Tour Pro 3)
+strength <n>                     # numeric ANC strength, in ANC only (JBL Tour Pro 3, Soundcore Liberty 4 Pro)
 level low | mid | high | adaptive  # ANC strength (Nothing); turns ANC on at it
 voice on | off
 latency on | off
@@ -169,6 +171,23 @@ the Fast Pair stream's. The earbuds neither acknowledge a set nor announce a
 change, so after a set the bridge asks every second, at most five times, until
 they report the mode that was set, and asks again every 10 s besides. Exit 3
 means the mode get went unanswered twice.
+
+
+### Soundcore Liberty 4 Pro extension
+
+The A3954 UUID selects the five-byte model row in `soundcore-bridge`.
+The bridge reports the mode and, from a complete `06 01` reply, `level` 1–5
+while in Ambient or `strength` 1–5 while in ANC when the slider byte is
+recognised. Off carries neither. `level <n>` works in Ambient only and
+`strength <n>` in ANC only. The case's linear slider runs from maximum
+transparency (`01`) through Normal (`06`) to maximum ANC (`0b`). Ambient
+reports `level = 6 - slider` and `level <n>` writes `6 - n`, so panel level 5
+is most transparent, matching the other Soundcore models. ANC reports
+`strength = slider - 6` and `strength <n>` writes `n + 6`. Each writes the
+mode and slider together, preserving bytes 2–4 of the latest complete reply,
+and asks `06 01` again
+before reporting the level. The original `set` commands retain their
+mode-only writes. The wind switch is unavailable.
 
 
 ### JBL Tour Pro 3 extension

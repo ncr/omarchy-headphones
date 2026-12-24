@@ -1,0 +1,557 @@
+{
+  "model": "soundcore Liberty 4 Pro (A3954) levels",
+  "owner": "slimizwastaken",
+  "bridge": "soundcore-bridge",
+  "capture": "docs/captures/soundcore-liberty-4-pro-slider.txt",
+  "notes": "Replay the captured case settings and same-mode writes; the ACK alone leaves the reported level unchanged. Both observed case-dependent endings are preserved. Independent captured sessions are replayed as successive notifications.",
+  "session": {
+    "uuid": "0cf12d31-fac3-4553-bd80-d6832e7b3954",
+    "full_levels": true
+  },
+  "steps": [
+    {
+      "device": {
+        "cmd": "01 01",
+        "body": "01 01 58 56 00 00 30 34 2e 32 39 30 34 2e 32 39 33 39 35 34 46 45 45 30 31 30 31 33 45 39 37 43 30 31 2e 35 36 01 90 bf d9 78 a8 07 00 00 78 78 78 78 78 78 78 78 78 3c ff ff ff ff ff ff ff ff ff ff 00 01 94 94 8a 8a 79 6e 67 64 3c 3c 94 94 8a 8a 79 6e 67 64 3c 3c 6a be b4 a0 00 94 94 8a 8a 79 6e 67 64 3c 3c 94 94 8a 8a 79 6e 67 64 3c 3c 00 00 0a 66 66 33 33 f2 f2 44 44 33 01 01 00 00 ff 01 ff 00 00 00 01 56 01 36 01 01 01 01 01 02 00 5a 00 00 01 00 00 00 00 36 00 00 01 00 00 ff 00 00 11 11"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ]
+      }
+    },
+    {
+      "sent": [
+        "08 ee 00 00 00 06 01 0a 00 07"
+      ]
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "01 01 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "level": 5
+      }
+    },
+    {
+      "command": "level 4"
+    },
+    {
+      "sent_last": "08 ee 00 00 00 06 81 0f 00 01 02 00 00 ff 8e"
+    },
+    {
+      "device": {
+        "cmd": "06 81"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "level": 5
+      }
+    },
+    {
+      "fire": true
+    },
+    {
+      "sent_last": "08 ee 00 00 00 06 01 0a 00 07"
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "01 02 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "level": 4
+      }
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "01 01 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "level": 5
+      }
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "01 02 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "level": 4
+      }
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "01 03 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "level": 3
+      }
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "01 04 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "level": 2
+      }
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "01 05 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "level": 1
+      }
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "02 06 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "off",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ]
+      }
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "00 07 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "anc",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "strength": 1
+      }
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "00 08 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "anc",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "strength": 2
+      }
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "00 09 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "anc",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "strength": 3
+      }
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "00 0a 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "anc",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "strength": 4
+      }
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "00 0b 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "anc",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "strength": 5
+      }
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "00 08 00 00 00"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "anc",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "strength": 2
+      }
+    },
+    {
+      "command": "strength 5"
+    },
+    {
+      "sent_last": "08 ee 00 00 00 06 81 0f 00 00 0b 00 00 00 97"
+    },
+    {
+      "device": {
+        "cmd": "06 81"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "anc",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "strength": 2
+      }
+    },
+    {
+      "fire": true
+    },
+    {
+      "sent_last": "08 ee 00 00 00 06 01 0a 00 07"
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "00 0b 00 00 00"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "anc",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "strength": 5
+      }
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "01 03 00 00 00"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "level": 3
+      }
+    },
+    {
+      "command": "level 5"
+    },
+    {
+      "sent_last": "08 ee 00 00 00 06 81 0f 00 01 01 00 00 00 8e"
+    },
+    {
+      "device": {
+        "cmd": "06 81"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "level": 3
+      }
+    },
+    {
+      "fire": true
+    },
+    {
+      "sent_last": "08 ee 00 00 00 06 01 0a 00 07"
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "01 01 00 00 00"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "level": 5
+      }
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "00 08 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "anc",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "strength": 2
+      }
+    },
+    {
+      "command": "strength 5"
+    },
+    {
+      "sent_last": "08 ee 00 00 00 06 81 0f 00 00 0b 00 00 ff 96"
+    },
+    {
+      "device": {
+        "cmd": "06 81"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "anc",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "strength": 2
+      }
+    },
+    {
+      "fire": true
+    },
+    {
+      "sent_last": "08 ee 00 00 00 06 01 0a 00 07"
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "00 0b 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "anc",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "strength": 5
+      }
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "01 03 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "level": 3
+      }
+    },
+    {
+      "command": "level 5"
+    },
+    {
+      "sent_last": "08 ee 00 00 00 06 81 0f 00 01 01 00 00 ff 8d"
+    },
+    {
+      "device": {
+        "cmd": "06 81"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "level": 3
+      }
+    },
+    {
+      "fire": true
+    },
+    {
+      "sent_last": "08 ee 00 00 00 06 01 0a 00 07"
+    },
+    {
+      "device": {
+        "cmd": "06 01",
+        "body": "01 01 00 00 ff"
+      }
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "level": 5
+      }
+    }
+  ]
+}

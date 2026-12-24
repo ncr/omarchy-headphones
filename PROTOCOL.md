@@ -2080,10 +2080,45 @@ state  ... 44 44 33 | 01 01 00 00 ff | 01 ff 00 00 00 ...
 `06 01` is answered with the same five bytes. The order, from
 [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ30)'s A3954 parser and the
 Soundcore app's `A3954CmdService.M0`, is `[mode, noise slider, automatic
-pressure update, wind bits, 0xff]`. Only the mode byte was seen to change; the
-rest are carried through every write. Byte 4 is a constant and there is no
-byte 5, so the row says `dial: False`: the bridge reports `mode` alone and
-ignores `level`, `voice` and `wind`, sending nothing.
+pressure update, wind bits, case-dependent byte]`. The five-byte row has its
+own level encoding. Wind noise reduction writes remain unconfirmed.
+
+#### Ambient level and ANC strength
+
+The [slider session](docs/captures/soundcore-liberty-4-pro-slider.txt) pairs
+case settings with `06 01` replies. The case counts ten settings and leaves
+Normal unnumbered. The panel keeps Off, ANC and Ambient buttons and shows
+the active mode’s level when the reply contains a recognised slider byte.
+The case slider runs linearly from maximum transparency (`01`) through
+Normal (`06`) to maximum ANC (`0b`). Listening tests by the owner confirmed
+that byte `01` is more transparent than `05`. The bridge inverts the Ambient
+range (`level = 6 - slider`), so panel level 5 is most transparent, matching
+the other Soundcore models. ANC strength keeps its ascending mapping.
+
+| Case | Mode byte | Slider byte (hex) | Bridge report |
+|---|---|---|---|
+| Transparency 1–5 | `01` | `01`–`05` | `level` 5–1 |
+| Normal (Off) | `02` | any | Off |
+| ANC 6–10 | `00` | `07`–`0b` | `strength` 1–5 |
+
+The original capture also contains `02 01 00 00 ff`, which reports Off.
+An unrecognised slider byte still reports the mode without a level.
+
+Case readings covered all ten positions and Normal. At case Ambient 1,
+byte 4 was `ff` with the case open and `00` after closing it. Its full
+meaning is unknown. Copy bytes 2–4 from the latest complete `06 01` reply.
+
+Changing only the case slider from Ambient 1 to 2 worked. Sending `01 08 00 00 ff`
+from case Ambient 2 paired Ambient with an ANC value. The buds acknowledged it
+and returned `01 01 00 00 ff` in both queries, a reset to case Ambient 1.
+Level and strength writes carry the mode and slider together and are accepted
+only in Ambient and ANC, respectively. `level <n>` writes slider byte `6 - n`
+and `strength <n>` writes `n + 6`. Case settings ANC 7 (`00 08`), ANC 10
+(`00 0b`), Normal (`02 06`), Ambient 3 (`01 03`) and restoration to Ambient 1 (`01 01`)
+all read back as requested with both endings. Mode button writes retain the
+original encoding: replace only byte 0 of the current block. The new bridge
+commands use the same-mode level writes from the capture. On 2026-12-23 the
+owner set Ambient 1–5 and ANC 1–5 from the panel, and every readback matched.
 
 The state's wind byte is not the switch alone. One session began with
 `01 01 00 67 ff` at 125 (suppression, detected and status bits together) while
@@ -2099,11 +2134,11 @@ for every other row.
 >>> 08 ee 00 00 00 06 81 0f 00 00 01 00 00 ff 8c    set anc
 <<< 09 ff 00 00 01 06 81 0a 00 9a                   ACK, empty body
 >>> 08 ee 00 00 00 06 01 0a 00 07
-<<< 09 ff 00 00 01 06 01 0f 00 00 0b 00 00 ff 29    mode changed, the four others intact
+<<< 09 ff 00 00 01 06 01 0f 00 00 0b 00 00 ff 29    original mode-only write returned ANC 10
 ```
 
 No `06 01` arrives on its own after a write, so the row asks again 400 ms
-after each `set`.
+after each `set`, `level` or `strength`.
 
 #### What was verified on the hardware
 
@@ -2114,9 +2149,9 @@ probe's four `set` runs are the capture above. One earlier run, about two
 seconds after the previous change, was acknowledged and ignored; the same
 write succeeded when repeated with a longer gap, so the live test spaces its
 commands. That run is the owner's account, not in the capture. Battery — left, right and case — comes from Fast Pair
-(`gfps-reader`). Not tested: the noise slider's effect, automatic pressure
-update, wind suppression, the case's own controls, charging state, and whether
-the listening mode is audibly what was reported.
+(`gfps-reader`). The owner confirmed the Ambient slider's audible direction.
+Changing the ANC level on the case moved the open panel. Not tested: automatic
+pressure update, wind suppression and charging state.
 
 ## Samsung Galaxy Buds2 — SPPNew
 

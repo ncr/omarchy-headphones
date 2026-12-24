@@ -56,7 +56,23 @@ class Session(harness.Session):
                              harness.hexbytes(spec.get("body", ""))))
 
 
-harness.pin_tests(globals(), "soundcore-bridge", Session)
+def pin_session(uuid, full_levels=False):
+    session = Session(uuid)
+    if session.bridge.model.get("mode_levels") and not full_levels:
+        # The original A3954 pin freezes mode-only stdout. Preserve its
+        # exact mode sequence and wire assertions while the new pin checks
+        # the expanded reports, including changes within a single mode.
+        def emit_mode(line):
+            mode_line = {key: value for key, value in line.items()
+                         if key not in ("level", "strength")}
+            if not session.lines or session.lines[-1] != mode_line:
+                session.lines.append(mode_line)
+
+        bridge_module.emit = emit_mode
+    return session
+
+
+harness.pin_tests(globals(), "soundcore-bridge", pin_session)
 
 
 class ModelLookup(unittest.TestCase):
@@ -218,6 +234,52 @@ class Liberty4Pro(unittest.TestCase):
     UUID = "0cf12d31-fac3-4553-bd80-d6832e7b3954"
     DECOY = [0x02, 0x50, 0x01, 0x01, 0x00, 0x05]
     BLOCK = [0x01, 0x01, 0x00, 0x00, 0xFF]
+
+    def test_off_with_retained_slider(self):
+        s = Session(self.UUID)
+        # Observed in docs/captures/soundcore-liberty-4-pro.txt.
+        s.device({"cmd": "06 01", "body": "02 01 00 00 ff"})
+        self.assertEqual(s.lines[-1], {"modes": True, "mode": "off",
+                                       "available": ["off", "anc", "ambient"]})
+        for command in ("level 3", "strength 3", "wind on", "voice on"):
+            s.command(command)
+        self.assertEqual(s.frames, [])
+
+    def test_unknown_slider_keeps_mode(self):
+        s = Session(self.UUID)
+        # Synthetic out-of-range pairs: the mode is still authoritative.
+        for body, mode in (("01 06 00 00 ff", "ambient"),
+                           ("00 01 00 00 ff", "anc")):
+            s.device({"cmd": "06 01", "body": body})
+            self.assertEqual(s.lines[-1], {"modes": True, "mode": mode,
+                                           "available": ["off", "anc", "ambient"]})
+
+    def test_mode_scoped_commands(self):
+        s = Session(self.UUID)
+        s.receive(inbound((0x01, 0x01), self.state()))
+        query = bridge_module.make_packet(bridge_module.CMD_SOUND_MODES_NOTIFY)
+        s.command("level 2")
+        self.assertEqual(s.frames, [query])
+        s.device({"cmd": "06 01", "body": "01 01 00 00 ff"})
+        for command in ("strength 2", "level 0", "level 6", "level invalid",
+                        "level 2.5", "wind on", "voice on"):
+            s.command(command)
+        self.assertEqual(s.frames, [query])
+        s.device({"cmd": "06 01", "body": "00 08 00 00 ff"})
+        for command in ("level 2", "strength 0", "strength 6", "strength invalid"):
+            s.command(command)
+        self.assertEqual(s.frames, [query])
+
+    def test_ambient_level_inverts_case_slider(self):
+        s = Session(self.UUID)
+        for slider, level in ((1, 5), (2, 4), (3, 3), (4, 2), (5, 1)):
+            with self.subTest(slider=slider, level=level):
+                body = bytes([0x01, slider, 0x00, 0x00, 0xFF])
+                s.receive(inbound((0x06, 0x01), body))
+                self.assertEqual(s.lines[-1]["level"], level)
+                s.command(f"level {level}")
+                self.assertEqual(s.frames[-1], bridge_module.make_packet(
+                    bridge_module.CMD_SOUND_MODES_SET, body))
 
     def state(self):
         body = bytearray(state_payload(165, 71, self.DECOY))
