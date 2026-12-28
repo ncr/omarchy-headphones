@@ -16,7 +16,9 @@ Exit codes, which the shell-side service reads to decide what to do next:
         register-notify failed. Says nothing about the device, so the service
         retries with a growing interval
     3   linked but silent: connected, discovered, asked, heard nothing. The
-        miss is recorded in mode-support.json and the model is parked
+        miss is recorded in mode-support.json and the model is parked. Also the
+        answer, without opening a link, for a model that stayed silent often
+        enough on the handles this version would ask on
     4   setup failure: btgatt-client missing, or bad arguments. Nothing is
         recorded, because this is about this machine, not about the earbuds
 
@@ -72,6 +74,13 @@ MODELS = {
     "da3f22": {"notify": "0xa205", "write": "0xa202"},
 }
 
+
+def handles_for(model_id):
+    """The notify and write handles this version asks a model on."""
+    model = MODELS.get(model_id) or {}
+    return [model.get("notify", NOTIFY_HANDLE), model.get("write", WRITE_HANDLE)]
+
+
 FRAME_NOTIFY_ON = "aa 9b 02 01 01"
 FRAME_GET = "aa 91 01 11"
 FRAME_SET = {
@@ -126,7 +135,8 @@ PR_SET_PDEATHSIG = 1
 # alternative is opening a BLE link to a silent device after every reconnect and
 # every shell restart, to ask the same question. Keyed by Fast Pair model id,
 # which the Message Stream hands over free on every connect and which identifies
-# the model rather than the individual pair. The widget only reads this file.
+# the model rather than the individual pair. Only this script reads or writes the
+# file: a verdict holds for the handles it was heard on, and those are known here.
 STATE_DIR = os.path.join(
     os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
     "omaphones")
@@ -189,6 +199,26 @@ def remember_answered(model_id):
     write_support(known)
 
 
+def asked_on(entry):
+    """The handles an entry's silence was heard on.
+
+    Entries written before the handles were recorded name none. A model with no
+    row in MODELS was only ever asked on the TUNE230NC's, so that is what they
+    mean: a silent model stays retired, and one that has a row is asked again.
+    """
+    return entry.get("handles", [NOTIFY_HANDLE, WRITE_HANDLE])
+
+
+def given_up(model_id):
+    """True if this model stayed silent often enough on today's handles.
+
+    Silence on other handles says nothing: the model may have gained its row in
+    MODELS since, and its owner should not have to delete a file to see it work.
+    """
+    entry = read_support().get(model_id, {}) if model_id else {}
+    return entry.get("supported") is False and asked_on(entry) == handles_for(model_id)
+
+
 def record_miss(model_id):
     """One probe connected and heard nothing. Only a run of these is a verdict."""
     known = read_support()
@@ -196,6 +226,11 @@ def record_miss(model_id):
     if entry.get("supported") is True:
         # It answered before, so this is a bad connection, not a silent device.
         return
+    handles = handles_for(model_id)
+    if asked_on(entry) != handles:
+        # Those misses were heard on other handles; the count starts over.
+        entry = {}
+    entry["handles"] = handles
     misses = int(entry.get("misses", 0)) + 1
     entry["misses"] = misses
     if misses >= MISSES_BEFORE_GIVING_UP:
@@ -262,9 +297,7 @@ class Bridge:
     def __init__(self, address, model_id=""):
         self.address = address
         self.model_id = model_id
-        model = MODELS.get(model_id) or {}
-        self.notify_handle = model.get("notify", NOTIFY_HANDLE)
-        self.write_handle = model.get("write", WRITE_HANDLE)
+        self.notify_handle, self.write_handle = handles_for(model_id)
         self.mode = None
         # btgatt-client prints "Connecting to device... Done" when the link is
         # up and "GATT discovery procedures complete" when it will take
@@ -509,13 +542,18 @@ def main():
         emit({"modes": False,
               "error": "%s (not a BLE address: %r)" % (USAGE, address)})
         sys.exit(EXIT_SETUP)
+    model_id = sys.argv[2] if len(sys.argv) > 2 else ""
+    if given_up(model_id):
+        emit({"modes": False,
+              "error": "this model has not answered the listening-mode query before"})
+        sys.exit(EXIT_UNSUPPORTED)
     if shutil.which("btgatt-client") is None:
         emit({"modes": False,
               "error": "btgatt-client is missing"})
         sys.exit(EXIT_SETUP)
 
     try:
-        bridge = Bridge(address, sys.argv[2] if len(sys.argv) > 2 else "")
+        bridge = Bridge(address, model_id)
     except OSError as error:
         emit({"modes": False, "error": "cannot start btgatt-client: %s" % error})
         sys.exit(EXIT_SETUP)

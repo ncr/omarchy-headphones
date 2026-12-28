@@ -89,6 +89,11 @@ device has answered for its mode.
 | `3` | linked but silent: connected, asked, heard nothing. This device speaks the channel but not this part of it | parks the address for the session — no restart, no error shown. `r` in the panel clears it |
 | `4` | setup failure: bad arguments, a missing Python module, a missing helper program. About this machine | doubles the pause and restarts; shows the error line |
 
+`jbl-bridge` remembers silent models between sessions, in
+`$XDG_STATE_HOME/omaphones/mode-support.json`, and exits 3 for one without
+opening a link. The shell does not read that file. A verdict holds only for the
+handles it was heard on, so a model that gains a row in `MODELS` is asked again.
+
 A silent device must be exit 3, not 1: exit 1 dials it again every few
 seconds all afternoon.
 

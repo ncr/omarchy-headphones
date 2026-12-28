@@ -29,7 +29,7 @@ Deno.test("every top-level helper and glyph constant is reachable", () => {
   // Guards the derivation above: if the regexes stop seeing the source, this
   // fails here instead of turning every other test into `undefined is not a
   // function`.
-  for (const name of ["tooltip", "statusLine", "parseSupport", "supportVerdict"]) {
+  for (const name of ["tooltip", "statusLine", "bridgeArgs", "backendRow"]) {
     assertEquals(typeof Model[name], "function", name);
   }
   assertEquals(Model.UNKNOWN_GLYPH, "\u{f0091}");
@@ -531,31 +531,6 @@ Deno.test("mergeReaderLine survives junk without losing what it had", () => {
   assertEquals(Object.keys(array), ["left"]);
   assertEquals(Model.mergeReaderLine({ left: 90 }, "42").left, 90);
   assertEquals(Object.keys(Model.mergeReaderLine({ left: 90 }, "null")), ["left"]);
-});
-
-Deno.test("parseSupport reads anything that is not an object as no record", () => {
-  assertEquals(Model.parseSupport(""), {});
-  assertEquals(Model.parseSupport("not json"), {});
-  assertEquals(Model.parseSupport("null"), {});
-  assertEquals(Model.parseSupport("[]"), {});
-  assertEquals(Model.parseSupport(null), {});
-  assertEquals(
-    Model.parseSupport('{"71f20a":{"supported":true}}'),
-    { "71f20a": { supported: true } },
-  );
-});
-
-Deno.test("supportVerdict only retires a model the bridge gave up on", () => {
-  // Misses alone are still "not settled": the bridge writes supported:false
-  // itself once it has heard silence often enough.
-  assertEquals(Model.supportVerdict({ "x": { misses: 2 } }, "x"), -1);
-  assertEquals(Model.supportVerdict({ "x": { supported: false } }, "x"), 0);
-  assertEquals(Model.supportVerdict({ "x": { supported: true } }, "x"), 1);
-  // A malformed entry, an empty record and a missing model id all cost a probe.
-  assertEquals(Model.supportVerdict({ "x": true }, "x"), -1);
-  assertEquals(Model.supportVerdict({}, ""), -1);
-  assertEquals(Model.supportVerdict({}, "x"), -1);
-  assertEquals(Model.supportVerdict(null, "x"), -1);
 });
 
 Deno.test("readerLevel treats absent, negative and non-numeric alike", () => {

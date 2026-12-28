@@ -21,9 +21,9 @@ import "Model.js" as Model
 // that address belongs to. What a line means is still decided here.
 //
 // Not a service entry point. The plugin's one service (Service.qml) creates
-// these, holds what they share — the settings, the reader, the mode-support
-// cache, the parked and backoff maps, the notification process — and hands
-// itself in as `service` so a follower can reach them.
+// these, holds what they share — the settings, the reader, the parked
+// and backoff maps, the notification process — and hands itself in as
+// `service` so a follower can reach them.
 Item {
   id: follower
 
@@ -186,7 +186,6 @@ Item {
   readonly property bool jblWanted: useModeControl && useFastPair && ancEnabled && connected
     && Model.isBleBackend(controlBackend)
     && bleAddress !== ""
-    && modeSupportKnown !== 0
     && !ancModelParked
   property bool jblArmed: false
   onJblWantedChanged: {
@@ -290,9 +289,8 @@ Item {
   }
 
   // The caches these read from are the service's, because they outlive any one
-  // follower: which models answered before, which have failed for good in this
-  // session, and how long to wait before asking again.
-  readonly property int modeSupportKnown: Model.supportVerdict(service ? service.modeSupport : ({}), modelId)
+  // follower: which models have failed for good in this session, and how long to
+  // wait before asking again.
   readonly property bool ancModelParked: service ? service.ancParked[modelId] === true : false
   readonly property bool addressParked: service ? service.sonyParked[address] === true : false
   // How long to wait before the next attempt, keyed by whatever identifies the
@@ -759,9 +757,9 @@ Item {
       follower.ancAnswered = false
     }
     onExited: function(exitCode, exitStatus) {
-      // 0 clean stop · 1 transient, retry with a growing pause · 3 linked but
-      // silent, which the bridge has already written into mode-support.json ·
-      // 4 the bridge could not start at all.
+      // 0 clean stop · 1 transient, retry with a growing pause · 3 silent, now
+      // or often enough before: the bridge keeps that record itself, in
+      // mode-support.json · 4 the bridge could not start at all.
       //
       // Parking is per model, so it needs one: a bridge that exits before the
       // reader has named the model has nothing to remember this against. Only

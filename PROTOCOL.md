@@ -424,9 +424,12 @@ the protocol" is only some of the ways it can end:
   bridge records one miss against the Fast Pair model id in
   `$XDG_STATE_HOME/omaphones/mode-support.json` and the service leaves that model
   alone for the rest of the session. Three misses, which takes three sessions,
-  and the entry reads `"supported": false`: no link is opened for that model
-  again, ever. Three rather than one because a stale BLE address makes the
-  connection hang with no error at all.
+  and the entry reads `"supported": false`: the bridge then exits 3 at once,
+  without opening a link. Three rather than one because a stale BLE address
+  makes the connection hang with no error at all. The entry also names the
+  handles the silence was heard on, and holds only for those: when a later
+  version asks the model on other handles, because it gained a row in `MODELS`,
+  the count starts over. An entry without handles was heard on the TUNE230NC's.
 - **4, setup failure** — no `btgatt-client`, or arguments the bridge will not
   take. Nothing is recorded, because that is about this machine; the model is
   parked for the session and the reason is shown where the row would be.
