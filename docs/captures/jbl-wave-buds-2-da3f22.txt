@@ -1,0 +1,87 @@
+Owner: tranquilly
+Model: JBL Wave Buds 2 (Fast Pair model id da3f22)
+Date: 2026-12-28
+Source: btgatt-client driven over a pipe on classic 50:1B:6A:0A:DC:56,
+  LE random address 72:36:C8:58:60:F2; one continuous session on the
+  excelpoint service (0xa200): discovery, notify-on, mode query, every
+  listening-mode set with its report read back, and restore of the
+  initial mode (ambient).
+Terminal colours removed. Because btgatt-client's stdout was piped rather
+than run on a pty, each notification line printed when the following
+command ran; every byte below is verbatim and ordered by the command that
+elicited it.
+
+### CONNECT AND DISCOVERY
+  0.50 Connecting to device... Done
+  4.90 GATT discovery procedures complete
+  5.10 service - start: 0x0001, end: 0x001f, type: primary, uuid: 00001800-0000-1000-8000-00805f9b34fb
+  5.10 charac - start: 0x0002, value: 0x0003, props: 0x0a, ext_props: 0x0000, uuid: 00002a00-0000-1000-8000-00805f9b34fb
+  5.10 charac - start: 0x0004, value: 0x0005, props: 0x0a, ext_props: 0x0000, uuid: 00002a01-0000-1000-8000-00805f9b34fb
+  5.10 charac - start: 0x0006, value: 0x0007, props: 0x02, ext_props: 0x0000, uuid: 00002aa6-0000-1000-8000-00805f9b34fb
+  5.10 charac - start: 0x0008, value: 0x0009, props: 0x02, ext_props: 0x0000, uuid: 00002bf5-0000-1000-8000-00805f9b34fb
+  5.10 charac - start: 0x000a, value: 0x000b, props: 0x02, ext_props: 0x0000, uuid: 00002a04-0000-1000-8000-00805f9b34fb
+  5.10 service - start: 0x0020, end: 0x003f, type: primary, uuid: 00001801-0000-1000-8000-00805f9b34fb
+  5.10 charac - start: 0x0021, value: 0x0022, props: 0x20, ext_props: 0x0000, uuid: 00002a05-0000-1000-8000-00805f9b34fb
+  5.10 descr - handle: 0x0023, uuid: 00002902-0000-1000-8000-00805f9b34fb
+  5.10 charac - start: 0x0024, value: 0x0025, props: 0x0a, ext_props: 0x0000, uuid: 00002b29-0000-1000-8000-00805f9b34fb
+  5.10 charac - start: 0x0026, value: 0x0027, props: 0x02, ext_props: 0x0000, uuid: 00002b3a-0000-1000-8000-00805f9b34fb
+  5.10 charac - start: 0x0028, value: 0x0029, props: 0x02, ext_props: 0x0000, uuid: 00002b2a-0000-1000-8000-00805f9b34fb
+  5.10 service - start: 0x8000, end: 0x80ff, type: primary, uuid: 0000fe2c-0000-1000-8000-00805f9b34fb
+  5.10 charac - start: 0x8001, value: 0x8002, props: 0x02, ext_props: 0x0000, uuid: fe2c1233-8366-4814-8eb0-01de32100bea
+  5.10 charac - start: 0x8003, value: 0x8004, props: 0x18, ext_props: 0x0000, uuid: fe2c1234-8366-4814-8eb0-01de32100bea
+  5.10 descr - handle: 0x8005, uuid: 00002902-0000-1000-8000-00805f9b34fb
+  5.10 charac - start: 0x8006, value: 0x8007, props: 0x18, ext_props: 0x0000, uuid: fe2c1235-8366-4814-8eb0-01de32100bea
+  5.10 descr - handle: 0x8008, uuid: 00002902-0000-1000-8000-00805f9b34fb
+  5.10 charac - start: 0x8009, value: 0x800a, props: 0x08, ext_props: 0x0000, uuid: fe2c1236-8366-4814-8eb0-01de32100bea
+  5.10 charac - start: 0x800b, value: 0x800c, props: 0x18, ext_props: 0x0000, uuid: fe2c1237-8366-4814-8eb0-01de32100bea
+  5.10 descr - handle: 0x800d, uuid: 00002902-0000-1000-8000-00805f9b34fb
+  5.10 charac - start: 0x800e, value: 0x800f, props: 0x1a, ext_props: 0x0000, uuid: fe2c123a-8366-4814-8eb0-01de32100bea
+  5.10 descr - handle: 0x8010, uuid: 00002902-0000-1000-8000-00805f9b34fb
+  5.10 charac - start: 0x8011, value: 0x8012, props: 0x02, ext_props: 0x0000, uuid: fe2c1239-8366-4814-8eb0-01de32100bea
+  5.10 service - start: 0xa000, end: 0xa0ff, type: primary, uuid: 86868686-8686-8686-8686-868686868686
+  5.10 charac - start: 0xa001, value: 0xa002, props: 0x1c, ext_props: 0x0000, uuid: 97979797-9797-9797-9797-979797979797
+  5.10 descr - handle: 0xa003, uuid: 00002902-0000-1000-8000-00805f9b34fb
+  5.10 service - start: 0xa100, end: 0xa1ff, type: primary, uuid: 01000100-0000-1000-8000-009078563412
+  5.10 charac - start: 0xa101, value: 0xa102, props: 0x0c, ext_props: 0x0000, uuid: 03000300-0000-1000-8000-009278563412
+  5.10 descr - handle: 0xa103, uuid: 00002901-0000-1000-8000-00805f9b34fb
+  5.10 charac - start: 0xa104, value: 0xa105, props: 0x10, ext_props: 0x0000, uuid: 02000200-0000-1000-8000-009178563412
+  5.10 descr - handle: 0xa106, uuid: 00002902-0000-1000-8000-00805f9b34fb
+  5.10 descr - handle: 0xa107, uuid: 00002901-0000-1000-8000-00805f9b34fb
+  5.10 service - start: 0xa200, end: 0xa2ff, type: primary, uuid: 65786365-6c70-6f69-6e74-2e636f6d0000
+  5.10 charac - start: 0xa201, value: 0xa202, props: 0x0c, ext_props: 0x0000, uuid: 65786365-6c70-6f69-6e74-2e636f6d0002
+  5.10 descr - handle: 0xa203, uuid: 00002901-0000-1000-8000-00805f9b34fb
+  5.10 charac - start: 0xa204, value: 0xa205, props: 0x10, ext_props: 0x0000, uuid: 65786365-6c70-6f69-6e74-2e636f6d0001
+  5.10 descr - handle: 0xa206, uuid: 00002902-0000-1000-8000-00805f9b34fb
+  5.10 descr - handle: 0xa207, uuid: 00002901-0000-1000-8000-00805f9b34fb
+
+### NOTIFY-ON AND INITIAL STATE
+  -> register-notify 0xa205  (Registering notify handler with id: 2 / Registered notify handler!)
+  <- Handle Value Not/Ind: 0xa205 - (20 bytes): aa 12 25 4a 42 4c 20 57 61 76 65 20 42 75 64 73 20 32 00 00
+  -> write-value 0xa202 0xaa 0x9b 0x02 0x01 0x01
+  <- Handle Value Not/Ind: 0xa205 - (9 bytes): aa 06 05 00 02 00 1f 01 00
+  -> write-value 0xa202 0xaa 0x91 0x01 0x11
+  <- Handle Value Not/Ind: 0xa205 - (10 bytes): aa 91 07 12 01 00 02 01 03 00
+
+### SET MODE -> off
+  -> write-value 0xa202 0xaa 0x91 0x07 0x10 0x01 0x00 0x02 0x00 0x03 0x00
+  <- Handle Value Not/Ind: 0xa205 - (10 bytes): aa 91 07 12 01 00 02 00 03 00
+  <- Handle Value Not/Ind: 0xa205 - (10 bytes): aa 91 07 12 01 00 02 00 03 00
+
+### SET MODE -> anc
+  -> write-value 0xa202 0xaa 0x91 0x07 0x10 0x01 0x01 0x02 0x00 0x03 0x00
+  <- Handle Value Not/Ind: 0xa205 - (10 bytes): aa 91 07 12 01 01 02 00 03 00
+  <- Handle Value Not/Ind: 0xa205 - (10 bytes): aa 91 07 12 01 01 02 00 03 00
+
+### SET MODE -> ambient
+  -> write-value 0xa202 0xaa 0x91 0x07 0x10 0x01 0x00 0x02 0x01 0x03 0x00
+  <- Handle Value Not/Ind: 0xa205 - (10 bytes): aa 91 07 12 01 00 02 01 03 00
+  <- Handle Value Not/Ind: 0xa205 - (10 bytes): aa 91 07 12 01 00 02 01 03 00
+
+### SET MODE -> talkthru
+  -> write-value 0xa202 0xaa 0x91 0x07 0x10 0x01 0x00 0x02 0x00 0x03 0x01
+  <- Handle Value Not/Ind: 0xa205 - (10 bytes): aa 91 07 12 01 00 02 00 03 01
+  <- Handle Value Not/Ind: 0xa205 - (10 bytes): aa 91 07 12 01 00 02 00 03 01
+
+### RESTORE INITIAL STATE (ambient)
+  -> write-value 0xa202 0xaa 0x91 0x07 0x10 0x01 0x00 0x02 0x01 0x03 0x00
+  <- Handle Value Not/Ind: 0xa205 - (10 bytes): aa 91 07 12 01 00 02 01 03 00

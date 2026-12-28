@@ -453,31 +453,6 @@ function readerAddresses(followers) {
   return out
 }
 
-// The bridge's record of which Fast Pair model ids answered for their listening
-// mode. Unreadable or absent means "never asked", which costs one probe.
-function parseSupport(raw) {
-  try {
-    var parsed = JSON.parse(String(raw || "").trim() || "{}")
-    // An array passes `typeof === "object"`, and support[modelId] on one would
-    // read as "never asked" by luck rather than by rule; refuse it outright.
-    return (parsed && typeof parsed === "object" && !Array.isArray(parsed)) ? parsed : {}
-  } catch (e) {
-    return {}
-  }
-}
-
-// 1 answered before, 0 gave up on after repeated silence, -1 not settled yet.
-// An entry only reads 0 once the bridge has connected and heard nothing several
-// times over, so a single bad connection never retires the feature.
-function supportVerdict(support, modelId) {
-  if (!modelId) return -1
-  var entry = support ? support[modelId] : undefined
-  if (!entry || typeof entry !== "object") return -1
-  if (entry.supported === true) return 1
-  if (entry.supported === false) return 0
-  return -1
-}
-
 function readerLevel(state, key) {
   var value = state ? state[key] : undefined
   return typeof value === "number" && value >= 0 && value <= 100 ? value : -1

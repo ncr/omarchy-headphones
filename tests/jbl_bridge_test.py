@@ -12,15 +12,22 @@ own so the pin can answer it mid-way, in the order the hardware would.
 
 No hardware and no child process: the bridge's effects on the world are the
 lines it tells the child, emit(), and the two support-file writes, and all
-of them are captured.
+of them are captured. The record of silent models is tested on a second copy of
+the bridge, against a file in a temporary directory.
 """
+import contextlib
+import io
+import json
 import queue
 import os
 import subprocess
+import sys
+import tempfile
 import threading
 import time
 import types
 import unittest
+from unittest import mock
 
 from tests import harness
 
@@ -168,6 +175,97 @@ class Silent(unittest.TestCase):
         s.device("Failed to connect: Connection refused (111)")
         self.assertEqual(s.bridge.exit_code, bridge_module.EXIT_TRANSIENT)
         self.assertEqual(s.support, [])
+
+
+class RememberedSilence(unittest.TestCase):
+    """What mode-support.json says about a model, and how long it holds.
+
+    The entries are synthetic: they are this bridge's own file, not anything a
+    device sent. "ffffff" stands for a model with no row in MODELS.
+    """
+
+    DEFAULT = ["0x000c", "0x0010"]
+
+    def setUp(self):
+        self.module = harness.load_bridge("jbl-bridge")
+        self.module.STATE_DIR = self.enterContext(tempfile.TemporaryDirectory())
+        self.module.SUPPORT_FILE = os.path.join(self.module.STATE_DIR, "mode-support.json")
+
+    def write(self, entries):
+        with open(self.module.SUPPORT_FILE, "w") as handle:
+            json.dump(entries, handle)
+
+    def read(self):
+        with open(self.module.SUPPORT_FILE) as handle:
+            return json.load(handle)
+
+    def run_main(self, *arguments):
+        """main() as the shell starts it: the exit code, its lines, and whether
+        it got as far as opening a link."""
+        opened = []
+
+        def refuse(*args):
+            opened.append(args)
+            raise OSError("no link in a test")
+
+        self.module.arm_parent_death_signal = lambda: None
+        self.module.Bridge = refuse
+        out = io.StringIO()
+        with mock.patch.object(sys, "argv", ["jbl-bridge", *arguments]), \
+                mock.patch.object(self.module.shutil, "which", return_value="/bin/true"), \
+                contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as ended:
+            self.module.main()
+        lines = [json.loads(line) for line in out.getvalue().splitlines()]
+        return ended.exception.code, lines, bool(opened)
+
+    def test_three_misses_retire_a_silent_model_for_good(self):
+        for misses in (1, 2):
+            self.module.record_miss("ffffff")
+            self.assertFalse(self.module.given_up("ffffff"), misses)
+        self.module.record_miss("ffffff")
+        self.assertTrue(self.module.given_up("ffffff"))
+        self.assertEqual(self.read()["ffffff"],
+                         {"handles": self.DEFAULT, "misses": 3, "supported": False})
+
+    def test_a_retired_model_exits_3_without_opening_a_link(self):
+        self.write({"ffffff": {"handles": self.DEFAULT, "misses": 3, "supported": False}})
+        code, lines, opened = self.run_main("48:B4:41:00:00:01", "ffffff")
+        self.assertEqual(code, self.module.EXIT_UNSUPPORTED)
+        self.assertFalse(opened)
+        self.assertEqual([line["modes"] for line in lines], [False])
+
+    def test_an_old_entry_still_retires_a_model_without_a_row(self):
+        for entry in ({"misses": 3, "supported": False}, False):
+            self.write({"ffffff": entry})
+            self.assertTrue(self.module.given_up("ffffff"), entry)
+
+    def test_a_model_that_gained_a_row_is_asked_again(self):
+        # Every version wrote this for a model it had no row for.
+        self.write({"ea59a0": {"misses": 3, "supported": False}})
+        self.assertFalse(self.module.given_up("ea59a0"))
+        _code, _lines, opened = self.run_main("48:B4:41:00:00:01", "ea59a0")
+        self.assertTrue(opened)
+
+    def test_the_count_starts_over_on_new_handles_and_retires_again(self):
+        self.write({"ea59a0": {"misses": 3, "supported": False}})
+        self.module.record_miss("ea59a0")
+        self.assertEqual(self.read()["ea59a0"],
+                         {"handles": ["0xa205", "0xa202"], "misses": 1})
+        self.module.record_miss("ea59a0")
+        self.module.record_miss("ea59a0")
+        self.assertTrue(self.module.given_up("ea59a0"))
+
+    def test_a_model_that_answered_is_never_given_up(self):
+        self.write({"ea59a0": {"supported": True}, "ffffff": True})
+        for model in ("ea59a0", "ffffff"):
+            for _ in range(4):
+                self.module.record_miss(model)
+            self.assertFalse(self.module.given_up(model), model)
+
+    def test_no_model_id_or_no_record_costs_a_probe(self):
+        self.assertFalse(self.module.given_up("ffffff"))
+        self.write({"": {"misses": 3, "supported": False}})
+        self.assertFalse(self.module.given_up(""))
 
 
 if __name__ == "__main__":

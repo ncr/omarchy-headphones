@@ -2,27 +2,39 @@
 # the frozen frames of somebody's working headphones — tell that somebody.
 # Nobody but the owner can retest a model, so the owner is the review.
 #
-# pull_request_target so the comment can be posted on a pull request from a
-# fork; nothing from the pull request is checked out or run, only the file
-# list from the API and the owner named in main's copy of the pin.
+# workflow_run, after `check`, so the comment can be posted on a pull request
+# from a fork: `check` itself runs there with a read-only token, and
+# pull_request_target is blocked by GitHub in public repositories since
+# 2026-12-02 unless an Actions policy allows it. This file always runs from
+# main; nothing from the pull request is checked out or run, only the file
+# list from the API and the owner named in main's copy of the pin. It comments
+# whether `check` passed or not: an edited pin is one of the things that fail it.
 name: pin owners
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
-    paths: ["tests/pins/**"]
+  workflow_run:
+    workflows: [check]
+    types: [completed]
 permissions:
   contents: read
   pull-requests: write
 jobs:
   mention:
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/github-script@v7
         with:
           script: |
             const { owner, repo } = context.repo;
-            const number = context.payload.pull_request.number;
-            const base = context.payload.pull_request.base.sha;
+            const run = context.payload.workflow_run;
+            // run.pull_requests is empty for a fork, so find the pull request by its head.
+            if (!run.head_repository) return;
+            const open = await github.paginate(github.rest.pulls.list,
+              { owner, repo, state: "open", head: `${run.head_repository.owner.login}:${run.head_branch}`, per_page: 100 });
+            const pull = open.find(p => p.head.repo?.id === run.head_repository.id && p.base.ref === "main");
+            if (!pull) return;
+            const number = pull.number;
+            const base = pull.base.sha;
             const files = await github.paginate(github.rest.pulls.listFiles,
               { owner, repo, pull_number: number, per_page: 100 });
             const touched = files.filter(f => f.filename.startsWith("tests/pins/") && f.status !== "added");

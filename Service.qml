@@ -32,8 +32,8 @@ import "shared" as Shared
 //                         one Message Stream registration per system and not
 //                         per device; its lines are routed by the address each
 //                         one carries
-//   the caches            mode support on disk, parked models and addresses,
-//                         the retry backoff, the warned-about flags
+//   the caches            parked models and addresses, the retry backoff, the
+//                         warned-about flags
 //   the notification      one process, one queue, however many headsets
 //   the IPC surface       which answers for one device or for all of them
 //
@@ -347,17 +347,14 @@ Item {
 
   // ---- Caches the followers share, because they outlive any one of them.
   //
-  //      Which models answered for their listening mode, remembered across
-  //      restarts by the bridge and only read here. Nothing is assumed from a
-  //      device's name: an unknown model gets one probe, and the answer is kept
-  //      so a silent device is not reconnected to after every restart just to
-  //      ask again.
+  //      Which models never answer for their listening mode is remembered across
+  //      restarts by jbl-bridge, which exits 3 for one without opening a link.
+  //      It is not read here: the verdict depends on the handles the bridge asks
+  //      on, and only the bridge knows those.
   //
-  //        1  answered before      0  stayed silent before      -1  never asked
-  property var modeSupport: ({})
-  // Models that failed during this session, so a failure stops the retries now
-  // rather than waiting for the cache write to land. Keyed by model, so plugging
-  // in a silent headset does not disable the row for the earbuds that do answer.
+  // Models that failed during this session, so a failure stops the retries.
+  // Keyed by model, so plugging in a silent headset does not disable the row for
+  // the earbuds that do answer.
   property var ancParked: ({})
   // Addresses whose Classic-channel bridge (Sony, Nothing, Xiaomi) failed for
   // good this session. Kept apart from the model-keyed map above because the
@@ -793,16 +790,5 @@ Item {
   Process {
     id: notifyProcess
     onExited: root.sendNextNotification()
-  }
-
-  FileView {
-    id: modeSupportFile
-    // Quickshell.env returns null, not "", for a variable that is not set.
-    path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state")
-      + "/omaphones/mode-support.json"
-    watchChanges: true
-    printErrors: false
-    onLoaded: root.modeSupport = Model.parseSupport(text())
-    onFileChanged: reload()
   }
 }
