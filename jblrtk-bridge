@@ -1,0 +1,846 @@
+#!/usr/bin/python3
+"""Hold one BlueZ D-Bus GATT link to a Realtek-based JBL headset (Tune 520BT).
+
+    jblrtk-bridge <ble-address> [reported-name]
+
+Speaks Harman Protocol 3 (`AA <cmd> <len> <payload...>`) over the
+"excelpoint.com" GATT service (65786365-6c70-6f69-6e74-2e636f6d0000):
+    RX / notify  65786365-6c70-6f69-6e74-2e636f6d0001
+    TX / write   65786365-6c70-6f69-6e74-2e636f6d0002
+
+The Tune 520BT has no ANC, Ambient Aware or TalkThru hardware, so every state
+line carries `"modes": true, "available": []`, the exact 1% battery reading
+from command 0x25, and a `"settings"` object holding the confirmed controls:
+
+    eq            "off" | "studio" | "bass" | "club" | "extreme_bass" |
+                  "vocal" | "jazz" | "custom"
+    voiceAware    {"on": bool, "level": 1..3}
+    voicePrompts  bool (true = spoken prompts, false = tones)
+    autoOff       {"on": bool, "minutes": int}
+    smartAudio    "normal" | "audio" | "video" | "other"
+    balance       {"on": bool, "level": 84..116}   (100 = center)
+    safeSound     bool
+
+Commands on stdin (one per line; unsupported lines are ignored):
+    eq off | studio | bass | club | extreme_bass | vocal | jazz
+    voiceaware off | 1 | 2 | 3
+    voiceprompts on | off
+    autooff off | 30 | 60 | 120
+    smartaudio normal | audio | video
+    balance off | <84..116>
+    safesound on | off
+    refresh
+
+Exit codes follow BRIDGE.md:
+    0  clean stop (SIGTERM/SIGINT/EOF)
+    1  transient (could not find/connect/notify or link dropped)
+    3  linked but silent (did not answer the initial notify-on handshake)
+    4  setup failure (bad arguments or missing system D-Bus/GLib modules)
+"""
+import ctypes
+import json
+import math
+import os
+import re
+import signal
+import struct
+import sys
+
+EXIT_TRANSIENT = 1
+EXIT_UNSUPPORTED = 3
+EXIT_SETUP = 4
+
+PR_SET_PDEATHSIG = 1
+ADDRESS = re.compile(r"^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
+USAGE = "usage: jblrtk-bridge <ble-address> [reported-name]"
+
+RX_UUID = "65786365-6c70-6f69-6e74-2e636f6d0001"
+TX_UUID = "65786365-6c70-6f69-6e74-2e636f6d0002"
+CCCD_UUID = "00002902-0000-1000-8000-00805f9b34fb"
+
+MODELS = {
+    "JBL Tune 520BT": {
+        "pid": 0x20F7,
+        "smart_audio": {
+            "normal": (197, 46, 200),
+            "audio": (256, 46, 150),
+            "video": (197, 46, 80),
+        },
+        "auto_off_minutes": (30, 60, 120),
+    },
+}
+
+EQ_FREQS = (32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
+
+# JBL Tune 520BT preset table (category id, 10 peak-band gains in dB at EQ_FREQS)
+EQ_PRESETS = {
+    "off":          (0, (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)),
+    "jazz":         (1, (4.0, 2.0, 1.0, 2.5, -1.5, -1.5, 0.0, 1.0, 2.0, 4.0)),
+    "vocal":        (2, (-1.5, -3.0, -3.0, 1.0, 3.5, 3.5, 3.0, 1.5, 0.0, -1.5)),
+    "bass":         (3, (6.0, 3.0, 3.0, 2.5, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0)),
+    "club":         (6, (1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0)),
+    "studio":       (7, (-2.0, -1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)),
+    "extreme_bass": (9, (4.0, 3.0, 5.0, 3.5, -1.0, 0.0, 0.0, 2.0, 2.0, 0.0)),
+}
+EQ_CAT_TO_NAME = {cat: name for name, (cat, _gains) in EQ_PRESETS.items()}
+
+FRAME_NOTIFY_ON = bytes.fromhex("aa 9b 02 01 01")
+FRAME_GET_STATUS = bytes.fromhex("aa 21 01 30")
+FRAME_GET_BATTERY = bytes.fromhex("aa 25 01 00")
+FRAME_GET_VOICE_AWARE = bytes.fromhex("aa 98 01 01")
+FRAME_GET_VOICE_PROMPTS = bytes.fromhex("aa 93 01 04")
+FRAME_GET_SMART_AUDIO = bytes.fromhex("aa 82 00")
+FRAME_GET_BALANCE = bytes.fromhex("aa a8 01 01")
+FRAME_GET_SAFE_SOUND = bytes.fromhex("aa a5 01 01")
+FRAME_GET_EQ_DESIGN = bytes.fromhex("aa a6 02 01 ca")
+FRAME_GET_EQ_CURRENT = bytes.fromhex("aa a6 02 01 ff")
+FRAME_ACK_EQ = bytes.fromhex("aa 01 02 a6 00")
+
+# Timings
+DISCOVERY_SECONDS = 8
+CONNECT_ATTEMPTS = 4
+CONNECT_RETRY_MS = 1200
+HANDSHAKE_TIMEOUT_MS = 5000
+QUERY_GAP_MS = 250
+BATTERY_POLL_MS = 60000
+
+# Realtek DSP constants (for Segment EQ command 0xA6 writes)
+_POINTS = 65536
+_FLOOR = 1e-5
+_Q30 = 1073741824.0
+_TWO_PI = 2.0 * math.pi
+_TRIG_CACHE = None
+
+
+def _trig_table():
+    global _TRIG_CACHE
+    if _TRIG_CACHE is None:
+        step = -math.pi / _POINTS
+        _TRIG_CACHE = (
+            [math.cos(step * i) for i in range(_POINTS)],
+            [math.sin(step * i) for i in range(_POINTS)],
+            [math.cos(step * i * 2) for i in range(_POINTS)],
+            [math.sin(step * i * 2) for i in range(_POINTS)],
+        )
+    return _TRIG_CACHE
+
+
+def _round_away(x):
+    if math.isnan(x) or math.isinf(x):
+        return x
+    ax = abs(x)
+    r = math.floor(ax)
+    if ax - r >= 0.5:
+        r += 1.0
+    return r if x >= 0 else -r
+
+
+def _quantize(v, bits, frac):
+    r = _round_away(v * (2.0 ** (frac if frac < bits else bits - 1)))
+    if math.isnan(r):
+        return 0
+    lim = 2.0 ** (min(bits, 32) - 1)
+    if r >= lim:
+        return int(lim - 1.0)
+    if r <= -lim:
+        return int(-lim)
+    return int(r)
+
+
+def _db_to_lin(db):
+    return 10.0 ** (db / 20.0)
+
+
+class _Biquad:
+    def __init__(self, b, a1, a2):
+        self.a = [1.0, a1, a2]
+        if abs(b[0]) >= 2 or abs(b[1]) >= 2 or abs(b[2]) >= 2:
+            m = max(abs(x) for x in b if not math.isnan(x))
+            self.b = [x / m for x in b]
+            self.scale = m
+        else:
+            self.b = list(b)
+            self.scale = 1.0
+
+    def fix(self):
+        for k in (1, 2):
+            self.b[k] = _round_away(self.b[k] * _Q30) / _Q30
+            self.a[k] = _round_away(self.a[k] * _Q30) / _Q30
+
+
+def _peak_filter(a, fc, q, fs):
+    w0 = fc * _TWO_PI / fs
+    k = w0 / ((a + a if a < 1.0 else 2.0) * q)
+    beta = ((1.0 - k) * -0.5) / (k + 1.0)
+    gamma = math.cos(w0) * (0.5 - beta)
+    d4 = beta * 0.5 + 0.25
+    b0 = (a - 1.0) * d4 + 0.5
+    b2 = -((a - 1.0) * d4) - beta
+    return _Biquad([b0 + b0, gamma * -2.0, b2 + b2], gamma * -2.0, beta * -2.0)
+
+
+def _max_gain_q7(gain, filters, design_gain, designs):
+    cs1, sn1, cs2, sn2 = _trig_table()
+
+    def response(flt_list, g0):
+        arr = [_db_to_lin(g0)] * _POINTS
+        for f in flt_list:
+            b0, b1, b2 = f.b
+            _, a1, a2 = f.a
+            sc = f.scale
+            for i in range(_POINTS):
+                c1, s1, c2, s2 = cs1[i], sn1[i], cs2[i], sn2[i]
+                br = b0 + b1 * c1 + b2 * c2
+                bi = b1 * s1 + b2 * s2
+                ar = 1.0 + a1 * c1 + a2 * c2
+                ai = a1 * s1 + a2 * s2
+                den = ar * ar + ai * ai
+                re = (br * ar + ai * bi) / den
+                im = (ar * bi - ai * br) / den
+                m = math.sqrt(re * re + im * im) * sc
+                arr[i] *= m if abs(m) > _FLOOR else _FLOOR
+        return arr
+
+    best = max(t / d for t, d in zip(response(filters, gain), response(designs, design_gain)))
+    return int((math.log10(best) * 20.0 if best > 0 else 0.0) * 128.0 + 0.5)
+
+
+def _harman_bytes(category, master_db, sr_code, bands):
+    out = bytearray(5 + len(bands) * 5)
+    out[0] = category & 0xFF
+    out[1] = (len(bands) & 0x0F) | ((sr_code & 0x0F) << 4)
+    struct.pack_into("<h", out, 3, int(round(master_db * 100.0)))
+    for i, (_btype, hz, g_db, q) in enumerate(bands):
+        qi = int(round(q * 100.0))
+        gi = int(round(g_db * 100.0))
+        hzi = int(hz)
+        if gi < 0:
+            gi = ((~(-gi)) + 1) & 0xFFFF
+        word = (qi << 3) | ((gi & 0xFFF) << 13) | ((hzi & 0x7F) << 25)
+        struct.pack_into("<I", out, 5 + i * 5, word & 0xFFFFFFFF)
+        out[5 + i * 5 + 4] = (hzi >> 7) & 0xFF
+    return bytes(out)
+
+
+def parse_harman_curve(data):
+    if len(data) <= 1:
+        return {
+            "category": 0,
+            "master_db": 0.0,
+            "bands": [(0, float(hz), 0.0, 1.0) for hz in EQ_FREQS],
+        }
+    if len(data) < 5:
+        return None
+    count = data[1] & 0x0F
+    if count > 10 or 5 + count * 5 > len(data):
+        return None
+    master_db = struct.unpack_from("<h", data, 3)[0] / 100.0
+    bands = []
+    for i in range(count):
+        v = int.from_bytes(data[5 + i * 5:5 + (i + 1) * 5], "little")
+        btype = v & 0x7
+        q = ((v >> 3) & 0x3FF) / 100.0
+        g_raw = (v >> 13) & 0xFFF
+        if g_raw & 0x800:
+            g_raw -= 0x1000
+        hz = (v >> 25) & 0x7FFF
+        bands.append((btype, float(hz), g_raw / 100.0, q))
+    return {"category": data[0], "master_db": master_db, "bands": bands}
+
+
+def build_eq_write_frames(category, curve_bands, design, mtu=512):
+    design_gain = design["master_db"]
+    design_bands = design["bands"]
+    if abs(design_gain) > 12.0:
+        return None
+    blocks = []
+    for fs, code in ((44100.0, 3), (48000.0, 4)):
+        all_bands = list(curve_bands) + list(design_bands)
+        dc = len(design_bands)
+        base = len(all_bands) - dc
+        gain = design_gain
+        total = _db_to_lin(gain)
+        filters = []
+        designs = []
+        for i, (_t, hz, g_db, q) in enumerate(all_bands):
+            flt = _peak_filter(_db_to_lin(g_db), float(hz), float(q), fs)
+            if i < dc:
+                _dt, dhz, dg_db, dq = all_bands[base + i]
+                dflt = _peak_filter(_db_to_lin(dg_db), float(dhz), float(dq), fs)
+                dflt.fix()
+                designs.append(dflt)
+            flt.fix()
+            filters.append(flt)
+            total *= flt.scale
+        data = bytearray(4 + len(all_bands) * 20)
+        head = (len(all_bands) & 0x1F) | 0x40 | ((_quantize(total, 24, 12) & 0xFFFFFF) << 8)
+        struct.pack_into("<I", data, 0, head & 0xFFFFFFFF)
+        for i, flt in enumerate(filters):
+            for k, val in enumerate((flt.b[0], flt.b[1], flt.b[2], flt.a[1], flt.a[2])):
+                struct.pack_into("<i", data, 4 + i * 20 + k * 4, _quantize(val, 32, 30))
+        max_db = _max_gain_q7(gain, filters, design_gain, designs)
+        length = len(data) + 4
+        hdr = bytes([
+            code, dc,
+            max_db & 0xFF, (max_db >> 8) & 0xFF,
+            length & 0xFF, (length >> 8) & 0xFF,
+            0, 0, 0, 1,
+        ])
+        blocks.append(hdr + bytes(data))
+    content = bytes([category & 0xFF, 2]) + blocks[0] + blocks[1] + _harman_bytes(category, 0.0, 4, curve_bands)
+    chunk = max(20, mtu - 18)
+    count = (len(content) + chunk - 1) // chunk
+    frames = []
+    for i in range(count):
+        part = content[i * chunk:(i + 1) * chunk]
+        payload = bytes([3, 1, count, i]) + part
+        frames.append(bytes([0xAA, 0xA6, len(payload) & 0xFF, (len(payload) >> 8) & 0xFF]) + payload)
+    return frames
+
+
+def emit(payload):
+    try:
+        sys.stdout.write(json.dumps(payload, separators=(",", ":")) + "\n")
+        sys.stdout.flush()
+    except (BrokenPipeError, ValueError):
+        os._exit(0)
+
+
+def arm_parent_death_signal():
+    try:
+        ctypes.CDLL("libc.so.6", use_errno=True).prctl(
+            PR_SET_PDEATHSIG, signal.SIGTERM, 0, 0, 0)
+    except Exception:
+        return
+    if os.getppid() == 1:
+        os._exit(0)
+
+
+class Session:
+    """Protocol state machine and command encoder (pure, unit-testable)."""
+
+    def __init__(self, model_name, write_fn, emit_fn, schedule_fn=None, mtu=512):
+        self.model_name = model_name
+        self.model = MODELS.get(model_name)
+        self.write_fn = write_fn
+        self.emit_fn = emit_fn
+        self.schedule_fn = schedule_fn
+        self.mtu = mtu
+        self.handshake_ok = False
+        self.battery = None
+        self.settings = {}
+        self.design_eq = None
+        self._eq_parts = {}
+        self._eq_count = 0
+        self._queue = []
+        self._queue_scheduled = False
+        self._closed = False
+
+    def smart_audio_name(self, aac, sbc, lat):
+        if self.model:
+            for name, triple in self.model["smart_audio"].items():
+                if (aac, sbc, lat) == triple:
+                    return name
+        return "other"
+
+    def enqueue(self, frames):
+        if self._closed:
+            return
+        self._queue.extend(frames)
+        self._pump()
+
+    def _pump(self):
+        if self._closed or self._queue_scheduled or not self._queue:
+            return
+        frame = self._queue.pop(0)
+        self.write_fn(frame)
+        if self._queue and self.schedule_fn:
+            self._queue_scheduled = True
+            self.schedule_fn(QUERY_GAP_MS, self._on_pump_timer)
+
+    def _on_pump_timer(self):
+        self._queue_scheduled = False
+        self._pump()
+        return False
+
+    def start(self):
+        self.write_fn(FRAME_NOTIFY_ON)
+
+    def refresh(self):
+        if not self.handshake_ok:
+            return
+        self.enqueue([
+            FRAME_GET_BATTERY,
+            FRAME_GET_STATUS,
+            FRAME_GET_VOICE_AWARE,
+            FRAME_GET_VOICE_PROMPTS,
+            FRAME_GET_SMART_AUDIO,
+            FRAME_GET_BALANCE,
+            FRAME_GET_SAFE_SOUND,
+            FRAME_GET_EQ_DESIGN,
+            FRAME_GET_EQ_CURRENT,
+        ])
+
+    def _publish(self):
+        if not self.handshake_ok:
+            return
+        line = {"modes": True, "available": []}
+        if self.battery is not None:
+            line["battery"] = self.battery
+        if self.settings:
+            line["settings"] = dict(self.settings)
+        self.emit_fn(line)
+
+    def on_notify(self, data):
+        if len(data) < 3 or data[0] != 0xAA:
+            return
+        cmd = data[1]
+        if cmd == 0xA6 and len(data) >= 8 and data[4] == 0x04:
+            self._on_eq_part(data)
+            return
+        length = data[2]
+        if 3 + length > len(data):
+            return
+        payload = data[3:3 + length]
+        if cmd == 0x9B and len(payload) >= 3 and payload[0] == 0x02:
+            if not self.handshake_ok:
+                self.handshake_ok = True
+                self._publish()
+                self.refresh()
+            return
+        if not self.handshake_ok:
+            return
+        changed = False
+        if cmd == 0x25 and len(payload) >= 5 and payload[0] == 0x01:
+            charging_byte = payload[2]
+            level = payload[4]
+            if 0 <= level <= 100:
+                bat = {"headset": level}
+                if charging_byte == 1:
+                    bat["charging"] = ["headset"]
+                self.battery = bat
+                changed = True
+        elif cmd == 0x22 and len(payload) >= 13 and payload[0] == 0x30:
+            on = payload[10] != 0
+            minutes = payload[11] | (payload[12] << 8)
+            if not on:
+                minutes = 0
+            self.settings["autoOff"] = {"on": on, "minutes": minutes}
+            changed = True
+        elif cmd == 0x98 and len(payload) >= 3 and payload[0] == 0x02:
+            level = payload[1]
+            on = payload[2] != 0
+            self.settings["voiceAware"] = {"on": on, "level": level}
+            changed = True
+        elif cmd == 0x93 and len(payload) >= 2 and payload[0] == 0x05:
+            self.settings["voicePrompts"] = payload[1] == 1
+            changed = True
+        elif cmd == 0x83 and len(payload) >= 6:
+            aac = payload[0] | (payload[1] << 8)
+            sbc = payload[2] | (payload[3] << 8)
+            lat = payload[4] | (payload[5] << 8)
+            self.settings["smartAudio"] = self.smart_audio_name(aac, sbc, lat)
+            changed = True
+        elif cmd == 0xA8 and len(payload) >= 5 and payload[0] == 0x02 and payload[1] == 0x01 and payload[3] == 0x02:
+            self.settings["balance"] = {"on": payload[2] != 0, "level": payload[4]}
+            changed = True
+        elif cmd == 0xA5 and len(payload) >= 3 and payload[0] == 0x02 and payload[1] == 0x01:
+            self.settings["safeSound"] = payload[2] != 0
+            changed = True
+        if changed:
+            self._publish()
+
+    def _on_eq_part(self, data):
+        length = data[2] | (data[3] << 8)
+        if 4 + length > len(data):
+            return
+        payload = data[4:4 + length]
+        if len(payload) < 4:
+            return
+        count, index = payload[2], payload[3]
+        if count == 0 or index >= count:
+            return
+        if index == 0:
+            self._eq_parts = {}
+            self._eq_count = count
+        self._eq_parts[index] = payload[4:]
+        if index + 1 < count:
+            self.write_fn(FRAME_ACK_EQ)
+            return
+        if len(self._eq_parts) < self._eq_count:
+            return
+        joined = b"".join(self._eq_parts[i] for i in range(self._eq_count))
+        self._eq_parts = {}
+        self._eq_count = 0
+        curve = parse_harman_curve(joined)
+        if not curve:
+            return
+        if curve["category"] == 202:
+            self.design_eq = curve
+            return
+        name = EQ_CAT_TO_NAME.get(curve["category"], "custom")
+        self.settings["eq"] = name
+        self._publish()
+
+    def on_command(self, line):
+        if not self.handshake_ok or self._closed:
+            return
+        parts = line.strip().split()
+        if not parts:
+            return
+        cmd = parts[0].lower()
+        if cmd == "refresh":
+            self.refresh()
+            return
+        if len(parts) < 2:
+            return
+        arg = parts[1].lower()
+        if cmd == "voiceaware":
+            if arg == "off":
+                cur = self.settings.get("voiceAware", {})
+                lvl = int(cur.get("level", 3))
+                lvl = lvl if lvl in (1, 2, 3) else 3
+                self.enqueue([bytes([0xAA, 0x98, 0x03, 0x00, lvl, 0x00])])
+            elif arg in ("1", "2", "3"):
+                self.enqueue([bytes([0xAA, 0x98, 0x03, 0x00, int(arg), 0x01])])
+        elif cmd == "voiceprompts":
+            if arg in ("on", "off"):
+                self.enqueue([bytes([0xAA, 0x93, 0x02, 0x03, 0x01 if arg == "on" else 0x00])])
+        elif cmd == "autooff":
+            if arg == "off":
+                self.enqueue([bytes([0xAA, 0x33, 0x03, 0x00, 0x1E, 0x00]), FRAME_GET_STATUS])
+            elif arg in ("30", "60", "120"):
+                mins = int(arg)
+                self.enqueue([bytes([0xAA, 0x33, 0x03, 0x01, mins & 0xFF, (mins >> 8) & 0xFF]), FRAME_GET_STATUS])
+        elif cmd == "smartaudio":
+            if self.model and arg in self.model["smart_audio"]:
+                aac, sbc, lat = self.model["smart_audio"][arg]
+                payload = struct.pack("<HHHH", aac, sbc, lat, 0xFFFF)
+                self.enqueue([bytes([0xAA, 0x81, len(payload)]) + payload])
+        elif cmd == "balance":
+            if arg == "off":
+                self.enqueue([bytes([0xAA, 0xA8, 0x05, 0x00, 0x01, 0x00, 0x02, 100])])
+            else:
+                try:
+                    lvl = int(arg)
+                except ValueError:
+                    return
+                if 84 <= lvl <= 116:
+                    on = 0 if lvl == 100 else 1
+                    self.enqueue([bytes([0xAA, 0xA8, 0x05, 0x00, 0x01, on, 0x02, lvl])])
+        elif cmd == "safesound":
+            if arg in ("on", "off"):
+                self.enqueue([bytes([0xAA, 0xA5, 0x03, 0x00, 0x01, 0x01 if arg == "on" else 0x00])])
+        elif cmd == "eq":
+            if arg in EQ_PRESETS and self.design_eq is not None:
+                cat, gains = EQ_PRESETS[arg]
+                bands = [(0, float(hz), float(g), 1.0) for hz, g in zip(EQ_FREQS, gains)]
+                frames = build_eq_write_frames(cat, bands, self.design_eq, mtu=self.mtu)
+                if frames:
+                    self.enqueue(frames + [FRAME_GET_EQ_CURRENT])
+
+    def close(self):
+        self._closed = True
+        self._queue.clear()
+
+
+def run_live(ble_address, model_name):
+    try:
+        import dbus
+        import dbus.mainloop.glib
+        from gi.repository import GLib
+    except ImportError as error:
+        emit({"modes": False, "error": "missing system module: %s" % error})
+        sys.exit(EXIT_SETUP)
+
+    dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
+    bus = dbus.SystemBus()
+    loop = GLib.MainLoop()
+    wanted = ble_address.upper()
+    state = {"code": 0, "dev_path": None, "rx_path": None, "dev": None, "rx": None, "tx": None, "cccd": None, "session": None, "stopping": False, "discovering": False}
+    adapter = dbus.Interface(bus.get_object("org.bluez", "/org/bluez/hci0"), "org.bluez.Adapter1")
+    om = dbus.Interface(bus.get_object("org.bluez", "/"), "org.freedesktop.DBus.ObjectManager")
+    empty_opts = dbus.Dictionary({}, signature="sv")
+
+    def finish(code, error=None):
+        if state["stopping"]:
+            return
+        state["stopping"] = True
+        state["code"] = code
+        if state["session"]:
+            state["session"].close()
+        if error:
+            emit({"modes": False, "error": error})
+        loop.quit()
+
+    def stop_sig(*_args):
+        finish(0)
+
+    signal.signal(signal.SIGTERM, stop_sig)
+    signal.signal(signal.SIGINT, stop_sig)
+
+    def find_dev_path():
+        for path, ifaces in om.GetManagedObjects().items():
+            dev = ifaces.get("org.bluez.Device1")
+            if dev and str(dev.get("Address", "")).upper() == wanted:
+                return str(path)
+        return None
+
+    def find_chars(dev_path):
+        objs = om.GetManagedObjects()
+        rx_p = tx_p = cccd_p = None
+        mtu = 512
+        for path, ifaces in objs.items():
+            if not path.startswith(dev_path + "/"):
+                continue
+            ch = ifaces.get("org.bluez.GattCharacteristic1")
+            if ch:
+                u = str(ch.get("UUID", "")).lower()
+                if u == RX_UUID:
+                    rx_p = str(path)
+                    if ch.get("MTU"):
+                        mtu = int(ch["MTU"])
+                elif u == TX_UUID:
+                    tx_p = str(path)
+                    if ch.get("MTU"):
+                        mtu = min(mtu, int(ch["MTU"]))
+        if rx_p:
+            for path, ifaces in objs.items():
+                if not path.startswith(rx_p + "/"):
+                    continue
+                desc = ifaces.get("org.bluez.GattDescriptor1")
+                if desc and str(desc.get("UUID", "")).lower() == CCCD_UUID:
+                    cccd_p = str(path)
+        return rx_p, tx_p, cccd_p, mtu
+
+    def stop_discovery():
+        if state["discovering"]:
+            state["discovering"] = False
+            try:
+                adapter.StopDiscovery()
+            except dbus.DBusException:
+                pass
+
+    def write_frame(bs):
+        if state["stopping"] or state["tx"] is None:
+            return
+        try:
+            state["tx"].WriteValue(
+                dbus.Array([dbus.Byte(b) for b in bs], signature="y"),
+                dbus.Dictionary({"type": "request"}, signature="sv"),
+            )
+        except dbus.DBusException as error:
+            finish(EXIT_TRANSIENT, "BLE write failed: %s" % error.get_dbus_message())
+
+    def on_stdin(fd, cond):
+        if cond & (GLib.IO_HUP | GLib.IO_ERR):
+            finish(0)
+            return False
+        try:
+            chunk = os.read(fd, 4096)
+        except OSError:
+            finish(0)
+            return False
+        if not chunk:
+            finish(0)
+            return False
+        if state["session"]:
+            for line in chunk.decode("utf-8", "replace").splitlines():
+                state["session"].on_command(line)
+        return True
+
+    def on_props(iface, changed, _invalidated, path=None):
+        if state["stopping"]:
+            return
+        if iface == "org.bluez.Device1" and state["dev_path"] and path == state["dev_path"]:
+            if "Connected" in changed and not bool(changed["Connected"]):
+                finish(EXIT_TRANSIENT, "the BLE link closed")
+            return
+        if iface == "org.bluez.GattCharacteristic1" and path == state.get("rx_path") and "Value" in changed:
+            if state["session"]:
+                state["session"].on_notify(bytes(changed["Value"]))
+
+    def subscribe_and_start(dev_path):
+        rx_p, tx_p, cccd_p, mtu = find_chars(dev_path)
+        if not rx_p or not tx_p:
+            finish(EXIT_UNSUPPORTED, "excelpoint.com GATT service not found")
+            return
+        state["rx_path"] = rx_p
+        state["rx"] = dbus.Interface(bus.get_object("org.bluez", rx_p), "org.bluez.GattCharacteristic1")
+        state["tx"] = dbus.Interface(bus.get_object("org.bluez", tx_p), "org.bluez.GattCharacteristic1")
+        if cccd_p:
+            state["cccd"] = dbus.Interface(bus.get_object("org.bluez", cccd_p), "org.bluez.GattDescriptor1")
+        # Reading RX and CCCD before StartNotify prevents BlueZ from skipping the 0x0100 write on cached devices.
+        try:
+            state["rx"].ReadValue(empty_opts)
+            if state["cccd"]:
+                state["cccd"].ReadValue(empty_opts)
+        except dbus.DBusException:
+            pass
+        state["session"] = Session(model_name, write_frame, emit, GLib.timeout_add, mtu=mtu)
+        bus.add_signal_receiver(on_props, dbus_interface="org.freedesktop.DBus.Properties",
+                                signal_name="PropertiesChanged", path_keyword="path")
+        try:
+            state["rx"].StartNotify()
+        except dbus.DBusException as error:
+            finish(EXIT_TRANSIENT, "cannot subscribe to notifications: %s" % error.get_dbus_message())
+            return
+
+        def check_cccd_and_go():
+            if state["stopping"]:
+                return False
+            if state["cccd"]:
+                try:
+                    val = bytes(state["cccd"].ReadValue(empty_opts))
+                    if val != b"\x01\x00":
+                        finish(EXIT_TRANSIENT, "notification subscription did not stick")
+                        return False
+                except dbus.DBusException:
+                    pass
+            state["session"].start()
+            GLib.timeout_add(HANDSHAKE_TIMEOUT_MS, check_handshake)
+            GLib.timeout_add(BATTERY_POLL_MS, poll_battery)
+            return False
+
+        GLib.timeout_add(350, check_cccd_and_go)
+
+    def check_handshake():
+        if state["stopping"]:
+            return False
+        if not state["session"] or not state["session"].handshake_ok:
+            finish(EXIT_UNSUPPORTED, "the headset did not answer on the JBL BLE channel")
+        return False
+
+    def poll_battery():
+        if state["stopping"] or not state["session"]:
+            return False
+        if state["session"].handshake_ok:
+            state["session"].enqueue([FRAME_GET_BATTERY])
+        return True
+
+    def wait_resolved(dev_path, attempts=0):
+        if state["stopping"]:
+            return False
+        props = dbus.Interface(bus.get_object("org.bluez", dev_path), "org.freedesktop.DBus.Properties")
+        try:
+            connected = bool(props.Get("org.bluez.Device1", "Connected"))
+            resolved = bool(props.Get("org.bluez.Device1", "ServicesResolved"))
+        except dbus.DBusException:
+            finish(EXIT_TRANSIENT, "lost BlueZ device object")
+            return False
+        if connected and resolved:
+            subscribe_and_start(dev_path)
+            return False
+        if attempts >= 40:
+            finish(EXIT_TRANSIENT, "GATT discovery did not finish")
+            return False
+        GLib.timeout_add(250, lambda: wait_resolved(dev_path, attempts + 1))
+        return False
+
+    def scan_then_connect(dev_path, attempt):
+        if state["stopping"]:
+            return False
+        if not state["discovering"]:
+            try:
+                adapter.SetDiscoveryFilter(dbus.Dictionary({"Transport": "le"}, signature="sv"))
+                adapter.StartDiscovery()
+                state["discovering"] = True
+            except dbus.DBusException:
+                pass
+        def done():
+            stop_discovery()
+            found = find_dev_path() or dev_path
+            try_connect(found, attempt)
+            return False
+        GLib.timeout_add(2500, done)
+        return False
+
+    def try_connect(dev_path, attempt=0):
+        if state["stopping"]:
+            return False
+        state["dev_path"] = dev_path
+        state["dev"] = dbus.Interface(bus.get_object("org.bluez", dev_path), "org.bluez.Device1")
+        try:
+            state["dev"].Connect()
+            wait_resolved(dev_path)
+        except dbus.DBusException as error:
+            msg = error.get_dbus_message() or ""
+            if "AlreadyConnected" in str(error) or "Already Connected" in msg:
+                wait_resolved(dev_path)
+                return False
+            if attempt + 1 < CONNECT_ATTEMPTS:
+                if "abort" in msg.lower() and attempt == 0:
+                    scan_then_connect(dev_path, attempt + 1)
+                else:
+                    GLib.timeout_add(CONNECT_RETRY_MS, lambda: try_connect(dev_path, attempt + 1))
+            else:
+                finish(EXIT_TRANSIENT, "cannot reach the headset over BLE: %s" % msg)
+        return False
+
+    def poll_discovery(ticks=0):
+        if state["stopping"]:
+            stop_discovery()
+            return False
+        path = find_dev_path()
+        if path:
+            stop_discovery()
+            try_connect(path)
+            return False
+        if ticks >= DISCOVERY_SECONDS * 2:
+            stop_discovery()
+            finish(EXIT_TRANSIENT, "BLE address %s not seen during discovery" % wanted)
+            return False
+        GLib.timeout_add(500, lambda: poll_discovery(ticks + 1))
+        return False
+
+    os.set_blocking(sys.stdin.fileno(), False)
+    GLib.io_add_watch(sys.stdin.fileno(), GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, on_stdin)
+
+    existing = find_dev_path()
+    if existing:
+        try_connect(existing)
+    else:
+        try:
+            adapter.SetDiscoveryFilter(dbus.Dictionary({"Transport": "le"}, signature="sv"))
+            adapter.StartDiscovery()
+            state["discovering"] = True
+        except dbus.DBusException as error:
+            finish(EXIT_TRANSIENT, "cannot scan for BLE address: %s" % error.get_dbus_message())
+        if not state["stopping"]:
+            GLib.timeout_add(500, poll_discovery)
+
+    try:
+        loop.run()
+    finally:
+        stop_discovery()
+        if state["rx"]:
+            try:
+                state["rx"].StopNotify()
+            except dbus.DBusException:
+                pass
+        if state["dev"]:
+            try:
+                state["dev"].Disconnect()
+            except dbus.DBusException:
+                pass
+    sys.exit(state["code"])
+
+
+def main():
+    arm_parent_death_signal()
+    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+        sys.stdout.write(USAGE + "\n")
+        sys.exit(0)
+    address = sys.argv[1].strip() if len(sys.argv) > 1 else ""
+    if not ADDRESS.match(address):
+        emit({"modes": False, "error": "%s (not a BLE address: %r)" % (USAGE, address)})
+        sys.exit(EXIT_SETUP)
+    model_name = sys.argv[2].strip() if len(sys.argv) > 2 else ""
+    if model_name not in MODELS:
+        emit({"modes": False, "error": "unsupported model for jblrtk-bridge: %r" % model_name})
+        sys.exit(EXIT_SETUP)
+    run_live(address, model_name)
+
+
+if __name__ == "__main__":
+    main()

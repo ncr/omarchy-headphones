@@ -711,6 +711,18 @@ var BACKENDS = [
     ambient: { min: 1, max: 7, voice: "", command: "", key: "" },
     // A numeric ANC strength slider, 1-7, drawn while in ANC.
     strength: { min: 1, max: 7 } },
+  { name: "jblrtk", bridge: "jblrtk-bridge",
+    // Realtek-based JBL headphones speaking Harman Protocol 3 over BlueZ D-Bus
+    // GATT on the Fast Pair BLE address. The Tune 520BT has no ANC/Ambient;
+    // its bridge reports exact 1% battery plus EQ, VoiceAware, voice prompts,
+    // auto power-off, Smart Audio & Video, L/R balance and SafeSound. Claimed
+    // above the JBL row by reported name and SPP UUID so the catch-all never
+    // sends TUNE230NC frames to it.
+    modelNames: ["JBL Tune 520BT"],
+    modelUuids: ["00001101-0000-1000-8000-00805f9b34fb"],
+    args: ["bleAddress", "name"],
+    waitForBle: true,
+    fastPairWithoutBattery: true },
   { name: "jbl", bridge: "jbl-bridge",
     ble: true, args: ["bleAddress", "modelId"] }
 ]
@@ -770,6 +782,13 @@ for (var backendIndex = 0; backendIndex < BACKENDS.length; backendIndex++)
 function fastPairWithoutBattery(backend) {
   var row = backendRow(backend)
   return !!(row && row.fastPairWithoutBattery)
+}
+
+// True for a non-jbl-bridge backend that still dials the BLE address announced
+// by Fast Pair (e.g. jbl-rtk).
+function needsBleAddress(backend) {
+  var row = backendRow(backend)
+  return !!(row && row.waitForBle)
 }
 
 function isClassicBackend(backend) {

@@ -3064,3 +3064,38 @@ Auto-compensation was seen too: read with the byte after `0d` in the answer to
 off with `05 5a 03 00 95 00 00`; turning it on is a long ANC-set frame whose fields
 are not understood. Not used.
 
+
+
+## JBL Tune 520BT — Harman Protocol 3 over BlueZ D-Bus GATT
+
+A **JBL Tune 520BT** (`E4:61:F4:06:CA:97`, modalias `bluetooth:v005Dp223Bd0100`,
+PID `20F7`, firmware `V3.1.0`, Fast Pair model id `b845a8`) has no ANC, Ambient
+Aware or TalkThru hardware: Fast Pair `HEARABLE_CONTROL` returns
+`08 13 00 03 01 00 00` and `aa 91 01 11` returns `aa ee 02 91 11`. Its Fast
+Pair stream sends no battery frame; BlueZ HFP rounds to 10% steps.
+
+Its BLE side (`JBL Tune 520BT-LE`, rotating random address) serves the
+`excelpoint.com` GATT service (`65786365-6c70-6f69-6e74-2e636f6d0000`) with
+notify/read on `...0001` (`0x0012`) and write on `...0002` (`0x0016`), MTU 512.
+`jblrtk-bridge` connects through BlueZ D-Bus (`org.bluez.GattCharacteristic1`),
+reads RX and CCCD (`0x2902`) before `StartNotify()` so BlueZ reliably writes
+`01 00`, and sends Harman Protocol 3 frames (`AA <cmd> <len> <payload>`).
+Capture: [`docs/captures/jbl-tune-520bt.txt`](docs/captures/jbl-tune-520bt.txt)
+and [`docs/captures/jbl-tune-520bt-bluetoothctl.txt`](docs/captures/jbl-tune-520bt-bluetoothctl.txt).
+
+| feature | read | write | confirmed reply |
+|:--|:--|:--|:--|
+| notifications | `aa 9b 02 01 01` | — | `aa 9b 03 02 01 00` |
+| battery (1% precision) | `aa 25 01 00` | — | `aa 25 0d 01 ff 00 ff 23 ...` (`0x23` = 35%) |
+| auto power-off v2 | `aa 21 01 30` | `aa 33 03 <on> <lo> <hi>` | ACK `aa 00 02 33 00`; readback `aa 22 0d 30 ... <on> <lo> <hi>` |
+| VoiceAware | `aa 98 01 01` | `aa 98 03 00 <1..3> <0\|1>` | `aa 98 03 02 <level> <on>` |
+| voice prompts | `aa 93 01 04` | `aa 93 02 03 <0\|1>` | `aa 93 02 05 <0\|1>` |
+| Smart Audio & Video | `aa 82 00` | `aa 81 08 <aac> <sbc> <lat> ff ff` | `aa 83 08 ...` (`197/46/200` normal, `197/46/80` video confirmed; `256/46/150` audio ignored by unit) |
+| L/R balance | `aa a8 01 01` | `aa a8 05 00 01 <on> 02 <84..116>` | `aa a8 05 02 01 <on> 02 <level>` |
+| SafeSound | `aa a5 01 01` | `aa a5 03 00 01 <0\|1>` | `aa a5 03 02 01 <on>` |
+| Segment EQ | `aa a6 02 01 ca` (design), `ff` (current) | multi-part `aa a6 <len16> 03 01 <n> <i> ...` | multi-part `04 01 <n> <i> ...` (ACK non-last with `aa 01 02 a6 00`) |
+
+All 14 live read/write/restore checks through `jblrtk-bridge` passed (exit 0,
+including `eq off` → `off` and `eq jazz` → `jazz`). Commands `0x91`, `0x42`,
+`0x51`, `0x77`, `0x23`, `0x9e`, `0x9d`, `0x9f`, `0x78`, `0x79`, `0x40` and
+`0xa2` returned `aa ee` error frames and are not exposed.

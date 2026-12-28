@@ -1,0 +1,123 @@
+JBL Tune 520BT — BlueZ D-Bus GATT capture (excelpoint.com service)
+Date: 2026-12-28
+Classic address: E4:61:F4:06:CA:97 (modalias bluetooth:v005Dp223Bd0100)
+LE address during capture: 69:54:A9:87:E4:18 (rotating RPA; earlier 5F:B1:8E:E1:C8:17)
+Fast Pair model id: b845a8, firmware: V3.1.0, PID: 20F7
+Service: 65786365-6c70-6f69-6e74-2e636f6d0000
+  RX / notify: 65786365-6c70-6f69-6e74-2e636f6d0001 (handle 0x0012, CCCD 0x0013)
+  TX / write:  65786365-6c70-6f69-6e74-2e636f6d0002 (handle 0x0016)
+MTU: 512
+
+Note: Fast Pair Message Stream (df21fe2c-...) sent model id b845a8, BLE address,
+firmware V3.1.0, no battery frame, and HEARABLE_CONTROL 08 13 00 03 01 00 00
+(no ANC/Ambient). Device serial reply (0x94) is redacted below.
+
+--- Verified read/write/restore session (task-377) ---
+[  3.83s] cccd_before=00 00 rx_before=23
+[  4.13s] cccd_after=01 00
+[  4.14s] Notifying=True
+[  4.63s] >>> notify-on          aa 9b 02 01 01
+[  4.79s] <<< (  6B) aa 9b 03 02 01 00
+[  6.29s] >>> bat-25             aa 25 01 00
+[  6.47s] <<< ( 16B) aa 25 0d 01 ff 00 ff 23 ff ff ff ff ff ff ff ff
+[  7.07s] >>> devinfo-11         aa 11 00
+[  7.19s] <<< ( 40B) aa 12 25 4a 42 4c 20 54 75 6e 65 20 35 32 30 42 54 00 00 f7 20 00 ff 97 ca 06 f4 61 e4 04 04 00 ff ff ff ff ff ff ff ff
+[  7.79s] >>> va-get-0           aa 98 01 01
+[  8.15s] <<< (  6B) aa 98 03 02 03 00
+[  8.75s] >>> va-set-2-1         aa 98 03 00 02 01
+[  8.90s] <<< (  6B) aa 98 03 02 02 01
+[  9.50s] >>> va-get-1           aa 98 01 01
+[  9.74s] <<< (  6B) aa 98 03 02 02 01
+[ 10.34s] >>> va-restore-3-0     aa 98 03 00 03 00
+[ 10.52s] <<< (  6B) aa 98 03 02 03 00
+[ 11.12s] >>> va-get-2           aa 98 01 01
+[ 11.60s] <<< (  6B) aa 98 03 02 03 00
+[ 12.20s] >>> vp-get-0           aa 93 01 04
+[ 12.39s] <<< (  5B) aa 93 02 05 01
+[ 12.99s] >>> vp-set-0           aa 93 02 03 00
+[ 13.10s] <<< (  5B) aa 93 02 05 00
+[ 13.70s] >>> vp-get-1           aa 93 01 04
+[ 13.76s] <<< (  5B) aa 93 02 05 00
+[ 14.37s] >>> vp-restore-1       aa 93 02 03 01
+[ 14.70s] <<< (  5B) aa 93 02 05 01
+[ 15.30s] >>> vp-get-2           aa 93 01 04
+[ 15.45s] <<< (  5B) aa 93 02 05 01
+[ 16.05s] >>> ao-get-0           aa 21 01 30
+[ 16.20s] <<< ( 16B) aa 22 0d 30 ff ff 9e ff ff 01 00 ff ff 01 1e 00
+[ 16.80s] >>> ao-set-1-60        aa 33 03 01 3c 00
+[ 17.01s] <<< (  5B) aa 00 02 33 00
+[ 17.61s] >>> ao-get-1           aa 21 01 30
+[ 17.82s] <<< ( 16B) aa 22 0d 30 ff ff bc ff ff 01 00 ff ff 01 3c 00
+[ 18.42s] >>> ao-set-0-30        aa 33 03 00 1e 00
+[ 18.66s] <<< (  5B) aa 00 02 33 00
+[ 19.26s] >>> ao-get-2           aa 21 01 30
+[ 19.47s] <<< ( 16B) aa 22 0d 30 ff ff 00 ff ff 01 00 ff ff 00 00 00
+[ 20.07s] >>> ao-restore-1-30    aa 33 03 01 1e 00
+[ 20.22s] <<< (  5B) aa 00 02 33 00
+[ 20.82s] >>> ao-get-3           aa 21 01 30
+[ 20.91s] <<< ( 16B) aa 22 0d 30 ff ff 9e ff ff 01 00 ff ff 01 1e 00
+[ 21.51s] >>> bal-get-0          aa a8 01 01
+[ 21.66s] <<< (  8B) aa a8 05 02 01 00 02 64
+[ 22.26s] >>> bal-set-1-104      aa a8 05 00 01 01 02 68
+[ 22.41s] <<< (  8B) aa a8 05 02 01 01 02 68
+[ 23.01s] >>> bal-get-1          aa a8 01 01
+[ 23.19s] <<< (  8B) aa a8 05 02 01 01 02 68
+[ 23.79s] >>> bal-restore        aa a8 05 00 01 00 02 64
+[ 23.94s] <<< (  8B) aa a8 05 02 01 00 02 64
+[ 24.54s] >>> bal-get-2          aa a8 01 01
+[ 24.60s] <<< (  8B) aa a8 05 02 01 00 02 64
+[ 25.20s] >>> safe-get-0         aa a5 01 01
+[ 25.29s] <<< (  6B) aa a5 03 02 01 00
+[ 25.89s] >>> safe-set-1         aa a5 03 00 01 01
+[ 26.22s] <<< (  6B) aa a5 03 02 01 01
+[ 26.82s] >>> safe-get-1         aa a5 01 01
+[ 27.18s] <<< (  6B) aa a5 03 02 01 01
+[ 27.78s] >>> safe-restore-0     aa a5 03 00 01 00
+[ 27.96s] <<< (  6B) aa a5 03 02 01 00
+[ 28.56s] >>> safe-get-2         aa a5 01 01
+[ 28.65s] <<< (  6B) aa a5 03 02 01 00
+[ 29.25s] >>> sav-get-0          aa 82 00
+[ 29.40s] <<< ( 11B) aa 83 08 c5 00 2e 00 50 00 ff ff
+[ 30.00s] >>> sav-set-normal     aa 81 08 c5 00 2e 00 c8 00 ff ff
+[ 30.15s] <<< ( 11B) aa 83 08 c5 00 2e 00 c8 00 ff ff
+[ 30.75s] >>> sav-get-1          aa 82 00
+[ 31.08s] <<< ( 11B) aa 83 08 c5 00 2e 00 c8 00 ff ff
+[ 31.68s] >>> sav-set-audio      aa 81 08 00 01 2e 00 96 00 ff ff
+[ 31.80s] <<< ( 11B) aa 83 08 c5 00 2e 00 c8 00 ff ff
+[ 32.40s] >>> sav-get-2          aa 82 00
+[ 32.58s] <<< ( 11B) aa 83 08 c5 00 2e 00 c8 00 ff ff
+[ 33.18s] >>> sav-restore        aa 81 08 c5 00 2e 00 50 00 ff ff
+[ 33.57s] <<< ( 11B) aa 83 08 c5 00 2e 00 50 00 ff ff
+[ 34.17s] >>> sav-get-3          aa 82 00
+[ 34.53s] <<< ( 11B) aa 83 08 c5 00 2e 00 50 00 ff ff
+[ 35.13s] >>> eq-a6-ca           aa a6 02 01 ca
+[ 35.49s] <<< ( 30B) aa a6 1a 00 04 01 02 00 ca 37 00 3e fe e0 81 25 78 00 20 c3 95 69 01 40 86 c1 e1 2e 20 83
+[ 35.73s] <<< ( 26B) aa a6 16 00 04 01 02 01 da f1 0a b0 84 25 30 11 80 82 da 4d 04 40 06 f1 d1 07
+[ 36.99s] >>> eq-a6-ff           aa a6 02 01 ff
+[ 37.23s] <<< ( 45B) aa a6 29 00 04 01 02 00 01 4a 00 00 00 20 03 32 40 00 20 03 19 80 00 20 83 0c fa 00 20 43 1f f4 01 20 43 ed e9 03 20 43 ed d1 07 20 03
+[ 37.35s] <<< ( 26B) aa a6 16 00 04 01 02 01 00 a0 0f 20 83 0c 40 1f 20 03 19 80 3e 20 03 32 00 7d
+
+--- Unsupported commands (returned aa ee error frames) ---
+aa 91 01 11      -> aa ee 02 91 11  (ANC/Ambient/TalkThru)
+aa 42 01 00      -> aa ee 02 42 00  (legacy EQ)
+aa 51 01 00 01   -> aa ee 02 51 00  (legacy SafeSound)
+aa 77 02 01 ff   -> aa ee 02 77 01  (gestures)
+aa 23 01 01      -> aa ee 02 23 01  (Find Me)
+aa 9e 01 01      -> aa ee 02 9e 01  (low-volume EQ)
+aa 9d 01 01      -> aa ee 02 9d 01  (3D spatial)
+aa 9f 01 01      -> aa ee 02 9f 01  (speak-to-chat)
+aa 78 01 01      -> aa ee 02 78 01  (function button)
+aa 79 01 01      -> aa ee 02 79 01  (touch panel)
+aa 40 00         -> aa ee 01 40     (preset index)
+aa a2 02 00 01 ff -> aa ee 02 a2 00 (newer EQ)
+
+--- Live jbl-rtk-bridge verification (task-418) ---
+Connected to 69:54:A9:87:E4:18, battery reported 34% (exact, BlueZ HFP rounded 40%).
+All 14 command checks passed and exited 0 with empty stderr:
+  eq off -> off, eq jazz -> jazz
+  voiceaware 2 -> {on:true,level:2}, voiceaware off -> {on:false,level:2}
+  voiceprompts off -> false, voiceprompts on -> true
+  autooff 60 -> {on:true,minutes:60}, autooff 30 -> {on:true,minutes:30}
+  balance 104 -> {on:true,level:104}, balance off -> {on:false,level:100}
+  safesound on -> true, safesound off -> false
+  smartaudio normal -> normal, smartaudio video -> video
