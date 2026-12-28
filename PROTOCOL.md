@@ -503,6 +503,16 @@ over for free, `jbl-bridge` carries a per-model table: `MODELS` is keyed by
 Fast Pair model id, picks the notify/write handles, and a model not listed
 keeps the TUNE230NC handles on which the protocol was first confirmed.
 
+A second **JBL Wave Buds 2** pair (classic `50:1B:6A:0A:DC:56`, same modalias
+`bluetooth:v0ECBp2100d001F` and the same twelve SDP UUIDs) reports Fast Pair
+model id `da3f22` instead of `ea59a0`, and serves the exact same excelpoint
+service at `0xa200` (`0xa205` notify, `0xa202` write). All four modes (Off,
+ANC, Ambient Aware, TalkThru) were captured and confirmed on it verbatim in
+[`docs/captures/jbl-wave-buds-2-da3f22.txt`](docs/captures/jbl-wave-buds-2-da3f22.txt),
+with its `bluetoothctl info` listing in
+[`docs/captures/jbl-wave-buds-2-da3f22-bluetoothctl.txt`](docs/captures/jbl-wave-buds-2-da3f22-bluetoothctl.txt).
+Both `ea59a0` and `da3f22` are listed in `MODELS`.
+
 Its Fast Pair Message Stream announces the same three DEVICE_INFO frames as
 every other pair here, unprompted on every channel open: model id `ea59a0`,
 then the session's current BLE address, then battery `03 03 00 03 32 3c 64` —
