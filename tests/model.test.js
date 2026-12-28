@@ -1581,9 +1581,9 @@ Deno.test("Redmi Buds 5 is picked by its name and the 0xFD2D service, with or wi
   assertEquals(Model.isClassicBackend("redmi"), true);
 });
 
-Deno.test("only the Redmi row lets an empty Fast Pair stream give way to the bridge", () => {
+Deno.test("only the Redmi and JBL Tune 520BT rows let an empty Fast Pair stream give way to the bridge", () => {
   for (const row of Model.BACKENDS)
-    assertEquals(Model.fastPairWithoutBattery(row.name), row.name === "redmi", row.name);
+    assertEquals(Model.fastPairWithoutBattery(row.name), ["redmi", "jblrtk"].includes(row.name), row.name);
   assertEquals(Model.fastPairWithoutBattery(""), false);
   assertEquals(Model.fastPairWithoutBattery("nonesuch"), false);
 });

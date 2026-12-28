@@ -269,8 +269,9 @@ Item {
   // one arrives, which is every device with no such sensor and, for one that
   // has it, the moment before its first line: wearSupported is what tells
   // "not worn" from "does not say".
-  // Generic device settings map (EQ, VoiceAware, auto power-off, etc.) sent
-  // by bridges that expose extra controls beyond ANC/Ambient.
+  readonly property bool wearSupported: ancState.worn !== undefined
+  // What a bridge reports beyond the mode (EQ, VoiceAware, auto power-off):
+  // the panel draws a row per key it finds here.
   readonly property var settings: (ancLive && ancState.settings && typeof ancState.settings === "object"
     && !Array.isArray(ancState.settings)) ? ancState.settings : ({})
   readonly property bool worn: ancState.worn !== false

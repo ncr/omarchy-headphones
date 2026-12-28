@@ -14,6 +14,7 @@ from command 0x25, and a `"settings"` object holding the confirmed controls:
 
     eq            "off" | "studio" | "bass" | "club" | "extreme_bass" |
                   "vocal" | "jazz" | "custom"
+    eqCurve       [ten gains in dB, 32 Hz to 16 kHz], as the headset answered
     voiceAware    {"on": bool, "level": 1..3}
     voicePrompts  bool (true = spoken prompts, false = tones)
     autoOff       {"on": bool, "minutes": int}
@@ -480,6 +481,9 @@ class Session:
             return
         name = EQ_CAT_TO_NAME.get(curve["category"], "custom")
         self.settings["eq"] = name
+        # The gains the headset answered, band by band, for the panel to draw.
+        bands = {int(hz): gain for _type, hz, gain, _q in curve["bands"]}
+        self.settings["eqCurve"] = [bands.get(hz, 0.0) for hz in EQ_FREQS]
         self._publish()
 
     def on_command(self, line):

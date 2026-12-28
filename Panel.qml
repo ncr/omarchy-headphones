@@ -185,85 +185,9 @@ Panel {
   readonly property bool levelRowVisible: modeRowVisible && ancLevelOptions.length > 0
   readonly property bool latencyRowVisible: modeRowVisible && latencyKnown
 
-  // ---- Extended headset settings (JBL Tune 520BT via jbl-rtk-bridge).
-  readonly property var deviceSettings: current ? current.settings : ({})
-  readonly property bool hasSettings: useModeControl && deviceSettings
-    && Object.keys(deviceSettings).length > 0
-  readonly property string settingEq: deviceSettings.eq ? String(deviceSettings.eq) : ""
-  readonly property string settingVoiceAware: {
-    var va = deviceSettings.voiceAware
-    if (!va || typeof va !== "object") return ""
-    return va.on ? String(va.level) : "off"
-  }
-  readonly property bool hasVoicePrompts: typeof deviceSettings.voicePrompts === "boolean"
-  readonly property bool settingVoicePrompts: deviceSettings.voicePrompts === true
-  readonly property string settingAutoOff: {
-    var ao = deviceSettings.autoOff
-    if (!ao || typeof ao !== "object") return ""
-    return ao.on ? String(ao.minutes) : "off"
-  }
-  readonly property string settingSmartAudio: deviceSettings.smartAudio
-    ? String(deviceSettings.smartAudio) : ""
-  readonly property bool hasBalance: !!(deviceSettings.balance
-    && typeof deviceSettings.balance === "object"
-    && typeof deviceSettings.balance.level === "number")
-  readonly property int settingBalanceOffset: hasBalance
-    ? (deviceSettings.balance.on ? (deviceSettings.balance.level - 100) : 0) : 0
-  readonly property bool hasSafeSound: typeof deviceSettings.safeSound === "boolean"
-  readonly property bool settingSafeSound: deviceSettings.safeSound === true
-
-  readonly property var eqRow1Options: [
-    { value: "off", label: "Off" },
-    { value: "studio", label: "Studio" },
-    { value: "bass", label: "Bass" },
-    { value: "club", label: "Club" }
-  ]
-  readonly property var eqRow2Options: [
-    { value: "extreme_bass", label: "X-Bass" },
-    { value: "vocal", label: "Vocal" },
-    { value: "jazz", label: "Jazz" }
-  ]
-  readonly property var voiceAwareOptions: [
-    { value: "off", label: "Off" },
-    { value: "1", label: "Low" },
-    { value: "2", label: "Mid" },
-    { value: "3", label: "High" }
-  ]
-  readonly property var autoOffOptions: [
-    { value: "off", label: "Off" },
-    { value: "30", label: "30m" },
-    { value: "60", label: "60m" },
-    { value: "120", label: "2h" }
-  ]
-  readonly property var smartAudioOptions: [
-    { value: "normal", label: "Normal" },
-    { value: "video", label: "Video" }
-  ]
-  property int pendingBalanceOffset: 999
-  property int askedBalanceOffset: 999
-
-  function sendSetting(command) {
-    if (!current) return false
-    return current.sendSetting(command)
-  }
-
-  function formatBalance(offset) {
-    var v = Math.round(offset)
-    if (v === 0) return "Center"
-    return v < 0 ? ("L " + String(-v)) : ("R " + String(v))
-  }
-
-  function queueBalance(offset) {
-    var v = Model.clamp(offset, -16, 16)
-    askedBalanceOffset = v
-    pendingBalanceOffset = v
-    balanceWrite.restart()
-  }
-
-  onSettingBalanceOffsetChanged: {
-    if (askedBalanceOffset !== 999 && settingBalanceOffset === askedBalanceOffset)
-      askedBalanceOffset = 999
-  }
+  // ---- What the bridge reports beyond the mode, drawn by HeadsetSettings.qml.
+  readonly property var deviceSettings: useModeControl && current ? current.settings : ({})
+  readonly property bool hasSettings: Object.keys(deviceSettings).length > 0
 
   // The level waiting on the debounce below, and -1 with nothing waiting.
   property int pendingAmbientLevel: -1
@@ -345,8 +269,11 @@ Panel {
   readonly property string keyHint: {
     var parts = ["r Refresh"]
     if (followed.length > 1) parts.push(", . Device")
+    if (hasSettings && headsetSettings.eq !== "") parts.push("e Equalizer")
+    if (hasSettings && headsetSettings.hasMore) parts.push("m More")
     parts.push("b Bluetooth", "v Volume", "tab Next panel")
-    return parts.join(" · ")
+    // A key and its name never part: the line breaks between two of them.
+    return parts.map(function(part) { return part.replace(/ /g, "\u00a0") }).join(" · ")
   }
 
   // Nothing followed is nothing to draw. Otherwise the same rule as before:
@@ -546,19 +473,6 @@ Panel {
   onAmbientLevelChanged: askedAmbientLevel = -1
 
   Timer {
-    id: balanceWrite
-    interval: 150
-    repeat: false
-    onTriggered: {
-      if (root.pendingBalanceOffset === 999) return
-      var offset = root.pendingBalanceOffset
-      root.pendingBalanceOffset = 999
-      if (offset === 0) root.sendSetting("balance off")
-      else root.sendSetting("balance " + String(100 + offset))
-    }
-  }
-
-  Timer {
     id: strengthWrite
     interval: 150
     repeat: false
@@ -689,6 +603,9 @@ Panel {
         else if (t === "]") root.stepLevel(1)
         else if (t === "f" || t === "F") root.toggleAmbientVoice()
         else if (t === "g" || t === "G") root.toggleLatency()
+        // Only on a device with settings, so neither can take a mode's letter.
+        else if (root.hasSettings && (t === "e" || t === "E")) headsetSettings.nextPreset()
+        else if (root.hasSettings && (t === "m" || t === "M")) headsetSettings.expanded = !headsetSettings.expanded
         // The two device keys, punctuation for the same reason the brackets
         // are: every letter here already belongs to a mode or to a panel, and
         // , and . sit next to each other under the hand that is on the keys.
@@ -1084,225 +1001,16 @@ Panel {
           }
         }
 
-        // ---- Extended headset settings (EQ, VoiceAware, Auto power-off,
-        //      Smart Audio & Video, L/R Balance, Voice prompts, SafeSound).
-        //      Shown only when the device's bridge sends a `settings` object.
-        Column {
+        // ---- Everything else a headset lets you set. Not there at all on a
+        //      device whose bridge reports no `settings`.
+        HeadsetSettings {
+          id: headsetSettings
           width: parent.width
-          visible: root.hasSettings
-          spacing: Style.space(8)
-
-          PanelSectionHeader {
-            width: parent.width
-            text: "SOUND & SETTINGS"
-            foreground: root.foreground
-            fontFamily: root.fontFamily
-          }
-
-          Column {
-            width: parent.width
-            visible: root.settingEq !== ""
-            spacing: Style.space(4)
-
-            Text {
-              text: "Equalizer"
-              color: root.foreground
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.body
-            }
-
-            ButtonGroup {
-              width: parent.width
-              options: root.eqRow1Options
-              value: root.settingEq
-              foreground: root.foreground
-              background: Commons.Color.background
-              fontFamily: root.fontFamily
-              fontSize: Style.font.bodySmall
-              onChanged: function(eq) { root.sendSetting("eq " + eq) }
-            }
-
-            ButtonGroup {
-              width: parent.width
-              options: root.eqRow2Options
-              value: root.settingEq
-              foreground: root.foreground
-              background: Commons.Color.background
-              fontFamily: root.fontFamily
-              fontSize: Style.font.bodySmall
-              onChanged: function(eq) { root.sendSetting("eq " + eq) }
-            }
-          }
-
-          Column {
-            width: parent.width
-            visible: root.settingVoiceAware !== ""
-            spacing: Style.space(4)
-
-            Text {
-              text: "VoiceAware"
-              color: root.foreground
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.body
-            }
-
-            ButtonGroup {
-              width: parent.width
-              options: root.voiceAwareOptions
-              value: root.settingVoiceAware
-              foreground: root.foreground
-              background: Commons.Color.background
-              fontFamily: root.fontFamily
-              fontSize: Style.font.bodySmall
-              onChanged: function(level) { root.sendSetting("voiceaware " + level) }
-            }
-          }
-
-          Column {
-            width: parent.width
-            visible: root.settingAutoOff !== ""
-            spacing: Style.space(4)
-
-            Text {
-              text: "Auto power-off"
-              color: root.foreground
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.body
-            }
-
-            ButtonGroup {
-              width: parent.width
-              options: root.autoOffOptions
-              value: root.settingAutoOff
-              foreground: root.foreground
-              background: Commons.Color.background
-              fontFamily: root.fontFamily
-              fontSize: Style.font.bodySmall
-              onChanged: function(val) { root.sendSetting("autooff " + val) }
-            }
-          }
-
-          Column {
-            width: parent.width
-            visible: root.settingSmartAudio !== ""
-            spacing: Style.space(4)
-
-            Text {
-              text: "Smart audio"
-              color: root.foreground
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.body
-            }
-
-            ButtonGroup {
-              width: parent.width
-              options: root.smartAudioOptions
-              value: root.settingSmartAudio
-              foreground: root.foreground
-              background: Commons.Color.background
-              fontFamily: root.fontFamily
-              fontSize: Style.font.bodySmall
-              onChanged: function(mode) { root.sendSetting("smartaudio " + mode) }
-            }
-          }
-
-          Column {
-            width: parent.width
-            visible: root.hasBalance
-            spacing: Style.space(4)
-
-            Item {
-              width: parent.width
-              implicitHeight: Math.max(balanceLabel.implicitHeight, balanceValue.implicitHeight)
-
-              Text {
-                id: balanceLabel
-                text: "L/R balance"
-                color: root.foreground
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.body
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-              }
-
-              Text {
-                id: balanceValue
-                text: root.formatBalance(balanceSlider.liveValue)
-                textFormat: Text.PlainText
-                color: root.dim
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.bodySmall
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-              }
-            }
-
-            PanelSlider {
-              id: balanceSlider
-              bar: root.bar
-              width: parent.width
-              minimum: -16
-              maximum: 16
-              step: 1
-              integer: true
-              value: root.askedBalanceOffset !== 999
-                ? root.askedBalanceOffset
-                : root.settingBalanceOffset
-              onMoved: function(value) { root.queueBalance(value) }
-            }
-          }
-
-          Item {
-            width: parent.width
-            visible: root.hasVoicePrompts
-            implicitHeight: Math.max(vpLabel.implicitHeight, vpSwitch.implicitHeight)
-
-            Text {
-              id: vpLabel
-              text: "Voice prompts"
-              color: root.foreground
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.body
-              anchors.left: parent.left
-              anchors.verticalCenter: parent.verticalCenter
-            }
-
-            ToggleSwitch {
-              id: vpSwitch
-              checked: root.settingVoicePrompts
-              foreground: root.foreground
-              accent: Commons.Color.accent
-              anchors.right: parent.right
-              anchors.verticalCenter: parent.verticalCenter
-              onToggled: root.sendSetting("voiceprompts " + (root.settingVoicePrompts ? "off" : "on"))
-            }
-          }
-
-          Item {
-            width: parent.width
-            visible: root.hasSafeSound
-            implicitHeight: Math.max(safeLabel.implicitHeight, safeSwitch.implicitHeight)
-
-            Text {
-              id: safeLabel
-              text: "SafeSound limiter"
-              color: root.foreground
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.body
-              anchors.left: parent.left
-              anchors.verticalCenter: parent.verticalCenter
-            }
-
-            ToggleSwitch {
-              id: safeSwitch
-              checked: root.settingSafeSound
-              foreground: root.foreground
-              accent: Commons.Color.accent
-              anchors.right: parent.right
-              anchors.verticalCenter: parent.verticalCenter
-              onToggled: root.sendSetting("safesound " + (root.settingSafeSound ? "off" : "on"))
-            }
-          }
+          settings: root.deviceSettings
+          foreground: root.foreground
+          dim: root.dim
+          fontFamily: root.fontFamily
+          onCommand: function(line) { if (root.current) root.current.sendSetting(line) }
         }
 
         // Where the row would have been, when the bridge has a reason it is not
@@ -1319,7 +1027,7 @@ Panel {
         }
 
         PanelSeparator {
-          visible: root.modeRowVisible || root.hasSettings
+          visible: root.modeRowVisible
           foreground: root.foreground
         }
 
@@ -1771,7 +1479,9 @@ Panel {
       color: root.foreground
       font.family: root.fontFamily
       font.pixelSize: Style.font.body
-      width: Math.ceil(labelMetrics.width)
+      // A pixel over the measure: at a fractional advance the exact width is
+      // a hair too narrow, and "Battery" came out as "Batte…".
+      width: Math.ceil(labelMetrics.advanceWidth) + 1
       elide: Text.ElideRight
       anchors.left: rowGlyph.right
       anchors.leftMargin: Style.spacing.md

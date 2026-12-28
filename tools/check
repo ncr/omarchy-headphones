@@ -154,9 +154,9 @@ fi
 
 # ---- The shell's own checks, where the shell is.
 if command -v qmllint >/dev/null 2>&1 && [ -d /usr/share/omarchy/shell ]; then
-  # Service.qml's typed IPC functions trip qmllint; the other two are clean.
-  if out=$(qmllint -I /usr/share/omarchy/shell DeviceFollower.qml Panel.qml 2>&1); then
-    ok "qmllint DeviceFollower.qml Panel.qml"
+  # Service.qml's typed IPC functions trip qmllint; the others are clean.
+  if out=$(qmllint -I /usr/share/omarchy/shell DeviceFollower.qml Panel.qml HeadsetSettings.qml 2>&1); then
+    ok "qmllint DeviceFollower.qml Panel.qml HeadsetSettings.qml"
   else
     fail "qmllint"; echo "$out" | tail -20
   fi

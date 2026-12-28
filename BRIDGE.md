@@ -51,10 +51,11 @@ device changed on its own. Flush after every line. Keys:
 | `ancLevels` | list | the strengths this device grades in, from the four above, weakest first |
 | `latency` | bool | the low-latency switch (Nothing). Only after the device has answered for it |
 | `battery` | object | `{"left", "right", "case", "headset"}` 0-100 for the parts the device reports, `"charging": [names]`, `"caseStale": bool` when the case reading is the last one seen rather than a live one. A fallback for a device with no Fast Pair stream |
+| `settings` | object | what the device lets you set beyond its mode (`jblrtk-bridge`), drawn by `HeadsetSettings.qml`. Every key is optional and one that is missing draws nothing: `eq` (`off`, a preset's name or `custom`), `eqCurve` (ten gains in dB, 32 Hz to 16 kHz, as the device answered), `voiceAware` `{on, level 1-3}`, `autoOff` `{on, minutes}`, `smartAudio` (`normal` · `video`), `balance` `{on, level 84-116}` with 100 the centre, `voicePrompts` bool, `safeSound` bool. Send the whole object on every line |
 
 Keys a line omits keep their last value in the shell (`applyAncLine` in
 `DeviceFollower.qml` carries `available`, `level`, `voice`, `worn`, `strength`,
-`ancLevel`, `ancLevels`, `latency` and `battery` forward), so a bridge that reports only
+`ancLevel`, `ancLevels`, `latency`, `battery` and `settings` forward), so a bridge that reports only
 what changed is read correctly — but a bridge that reports the whole state is
 simpler to pin, and every bridge here does. For the Soundcore Liberty 4 Pro,
 `level` and `strength` describe only the current mode, so the follower clears
@@ -73,6 +74,13 @@ strength <n>                     # numeric ANC strength, in ANC only (JBL Tour P
 level low | mid | high | adaptive  # ANC strength (Nothing); turns ANC on at it
 voice on | off
 latency on | off
+eq off | <preset>                # the rest: jblrtk-bridge, one per key in `settings`
+voiceaware off | 1 | 2 | 3
+autooff off | 30 | 60 | 120
+smartaudio normal | video
+balance off | <84..116>
+voiceprompts on | off
+safesound on | off
 ```
 
 A command for a mode or a switch the device does not have is ignored — the
