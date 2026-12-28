@@ -75,7 +75,7 @@ class JblRtkBehaviorTests(unittest.TestCase):
         while s.timers:
             s.fire()
         before = len(s.sent)
-        for bad in ("set anc", "smartaudio bogus", "balance 70", "balance 130",
+        for bad in ("set anc", "smartaudio bogus", "smartaudio audio", "balance 70", "balance 130",
                     "autooff 15", "eq missing", "voiceaware 5"):
             s.command(bad)
         self.assertEqual(len(s.sent), before)

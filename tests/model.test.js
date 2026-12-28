@@ -1766,3 +1766,28 @@ Deno.test("Liberty 4 Pro uses mode-scoped levels with the existing buttons", () 
   assertEquals(Model.bridgeArgs("soundcore", { address: "7C:E9:13:10:E0:FE", uuids: ids }),
     ["7C:E9:13:10:E0:FE"]);
 });
+
+// ---- JBL Tune 520BT: its SDP record, docs/captures/jbl-tune-520bt-bluetoothctl.txt.
+
+const TUNE_520BT = "JBL Tune 520BT";
+
+async function tune520btUuids() {
+  const record = await Deno.readTextFile(
+    new URL("../docs/captures/jbl-tune-520bt-bluetoothctl.txt", import.meta.url));
+  return Model.uuidsFromBluetoothctl(record);
+}
+
+Deno.test("JBL Tune 520BT is picked by its name and SPP UUID, and another JBL name keeps jbl", async () => {
+  const ids = await tune520btUuids();
+  assertEquals(ids.length, 15, "complete captured UUID list");
+  for (const uuids of [ids, [...ids].reverse(), ids.map(id => id.toUpperCase())]) {
+    assertEquals(Model.controlBackend(uuids, "", TUNE_520BT), "jblrtk");
+    assertEquals(Model.controlBackend(uuids, "69:54:A9:87:E4:18", TUNE_520BT), "jblrtk");
+    assertEquals(Model.controlBackend(uuids, "69:54:A9:87:E4:18", "JBL TUNE230NC TWS"), "jbl");
+  }
+  assertEquals(Model.controlBackend(ids, "69:54:A9:87:E4:18", ""), "jbl");
+  assertEquals(Model.bridgeFor("jblrtk"), "jblrtk-bridge");
+  assertEquals(Model.isBleBackend("jblrtk"), false);
+  assertEquals(Model.bridgeArgs("jblrtk", { bleAddress: "69:54:A9:87:E4:18", name: TUNE_520BT }),
+    ["69:54:A9:87:E4:18", TUNE_520BT]);
+});

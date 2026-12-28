@@ -18,7 +18,7 @@ from command 0x25, and a `"settings"` object holding the confirmed controls:
     voiceAware    {"on": bool, "level": 1..3}
     voicePrompts  bool (true = spoken prompts, false = tones)
     autoOff       {"on": bool, "minutes": int}
-    smartAudio    "normal" | "audio" | "video" | "other"
+    smartAudio    "normal" | "video" | "other"
     balance       {"on": bool, "level": 84..116}   (100 = center)
     safeSound     bool
 
@@ -27,7 +27,7 @@ Commands on stdin (one per line; unsupported lines are ignored):
     voiceaware off | 1 | 2 | 3
     voiceprompts on | off
     autooff off | 30 | 60 | 120
-    smartaudio normal | audio | video
+    smartaudio normal | video
     balance off | <84..116>
     safesound on | off
     refresh
@@ -64,7 +64,6 @@ MODELS = {
         "pid": 0x20F7,
         "smart_audio": {
             "normal": (197, 46, 200),
-            "audio": (256, 46, 150),
             "video": (197, 46, 80),
         },
         "auto_off_minutes": (30, 60, 120),
@@ -764,14 +763,19 @@ def run_live(ble_address, model_name):
             return False
         state["dev_path"] = dev_path
         state["dev"] = dbus.Interface(bus.get_object("org.bluez", dev_path), "org.bluez.Device1")
-        try:
-            state["dev"].Connect()
+
+        def on_connected():
+            if state["stopping"]:
+                return
             wait_resolved(dev_path)
-        except dbus.DBusException as error:
+
+        def on_connect_error(error):
+            if state["stopping"]:
+                return
             msg = error.get_dbus_message() or ""
             if "AlreadyConnected" in str(error) or "Already Connected" in msg:
                 wait_resolved(dev_path)
-                return False
+                return
             if attempt + 1 < CONNECT_ATTEMPTS:
                 if "abort" in msg.lower() and attempt == 0:
                     scan_then_connect(dev_path, attempt + 1)
@@ -779,6 +783,12 @@ def run_live(ble_address, model_name):
                     GLib.timeout_add(CONNECT_RETRY_MS, lambda: try_connect(dev_path, attempt + 1))
             else:
                 finish(EXIT_TRANSIENT, "cannot reach the headset over BLE: %s" % msg)
+
+        state["dev"].Connect(
+            reply_handler=on_connected,
+            error_handler=on_connect_error,
+            timeout=25,
+        )
         return False
 
     def poll_discovery(ticks=0):
@@ -819,12 +829,12 @@ def run_live(ble_address, model_name):
         stop_discovery()
         if state["rx"]:
             try:
-                state["rx"].StopNotify()
+                state["rx"].StopNotify(timeout=2)
             except dbus.DBusException:
                 pass
         if state["dev"]:
             try:
-                state["dev"].Disconnect()
+                state["dev"].Disconnect(timeout=2)
             except dbus.DBusException:
                 pass
     sys.exit(state["code"])

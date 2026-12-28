@@ -181,7 +181,7 @@ Headphones not on the list? [Add yours](#add-your-own-headphones).
 <table>
 <tr>
 <td width="50%"><img src="docs/gallery/nothing-ear-3.png" alt="Nothing Ear (3): left, right and case, Off / ANC / Ambient, the ANC level row and the low-latency switch" width="100%"></td>
-<td width="50%"><img src="docs/gallery/jbl-tune-520bt.png" alt="JBL Tune 520BT: one battery (34%), Equalizer presets, VoiceAware, Auto power-off, Smart audio, L/R balance, Voice prompts and SafeSound limiter" width="100%"></td>
+<td width="50%"><img src="docs/gallery/jbl-tune-520bt.png" alt="JBL Tune 520BT: one battery (33%), Equalizer switch, 10-band EQ curve (Jazz) with six preset buttons, and More settings collapsed" width="100%"></td>
 </tr>
 <tr>
 <td align="center">Nothing Ear (3) — <a href="https://github.com/lcd1232">@lcd1232</a></td>
