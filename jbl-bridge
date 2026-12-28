@@ -69,6 +69,7 @@ WRITE_HANDLE = "0x0010"
 # was first confirmed; see PROTOCOL.md for what each one actually answered.
 MODELS = {
     "ea59a0": {"notify": "0xa205", "write": "0xa202"},
+    "da3f22": {"notify": "0xa205", "write": "0xa202"},
 }
 
 FRAME_NOTIFY_ON = "aa 9b 02 01 01"

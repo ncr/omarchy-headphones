@@ -1,0 +1,120 @@
+{
+  "model": "JBL Wave Buds 2 (da3f22)",
+  "owner": "tranquilly",
+  "bridge": "jbl-bridge",
+  "capture": "docs/captures/jbl-wave-buds-2-da3f22.txt",
+  "notes": "Observed session 2026-12-28 on a second JBL Wave Buds 2 variant reporting Fast Pair model id da3f22: identical excelpoint service (0xa200) and handles (notify 0xa205, write 0xa202) as ea59a0. Initial state ambient, then off, anc, ambient, talkthru (each report repeated twice by the device), then restored to ambient.",
+  "session": {
+    "model_id": "da3f22"
+  },
+  "steps": [
+    {
+      "device": "Connecting to device... Done"
+    },
+    {
+      "device": "GATT discovery procedures complete"
+    },
+    {
+      "call": "start"
+    },
+    {
+      "wait_sent": 1
+    },
+    {
+      "device": "Registered notify handler!"
+    },
+    {
+      "wait_sent": 3
+    },
+    {
+      "device": "Handle Value Not/Ind: 0xa205 - (10 bytes): aa 91 07 12 01 00 02 01 03 00"
+    },
+    {
+      "call": "wait_start"
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient"
+      }
+    },
+    {
+      "command": "set off"
+    },
+    {
+      "sent_last": "write-value 0xa202 0xaa 0x91 0x07 0x10 0x01 0x00 0x02 0x00 0x03 0x00"
+    },
+    {
+      "device": "Handle Value Not/Ind: 0xa205 - (10 bytes): aa 91 07 12 01 00 02 00 03 00"
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "off"
+      }
+    },
+    {
+      "device": "Handle Value Not/Ind: 0xa205 - (10 bytes): aa 91 07 12 01 00 02 00 03 00"
+    },
+    {
+      "command": "set anc"
+    },
+    {
+      "sent_last": "write-value 0xa202 0xaa 0x91 0x07 0x10 0x01 0x01 0x02 0x00 0x03 0x00"
+    },
+    {
+      "device": "Handle Value Not/Ind: 0xa205 - (10 bytes): aa 91 07 12 01 01 02 00 03 00"
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "anc"
+      }
+    },
+    {
+      "device": "Handle Value Not/Ind: 0xa205 - (10 bytes): aa 91 07 12 01 01 02 00 03 00"
+    },
+    {
+      "command": "set ambient"
+    },
+    {
+      "sent_last": "write-value 0xa202 0xaa 0x91 0x07 0x10 0x01 0x00 0x02 0x01 0x03 0x00"
+    },
+    {
+      "device": "Handle Value Not/Ind: 0xa205 - (10 bytes): aa 91 07 12 01 00 02 01 03 00"
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient"
+      }
+    },
+    {
+      "device": "Handle Value Not/Ind: 0xa205 - (10 bytes): aa 91 07 12 01 00 02 01 03 00"
+    },
+    {
+      "command": "set talkthru"
+    },
+    {
+      "sent_last": "write-value 0xa202 0xaa 0x91 0x07 0x10 0x01 0x00 0x02 0x00 0x03 0x01"
+    },
+    {
+      "device": "Handle Value Not/Ind: 0xa205 - (10 bytes): aa 91 07 12 01 00 02 00 03 01"
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "talkthru"
+      }
+    },
+    {
+      "device": "Handle Value Not/Ind: 0xa205 - (10 bytes): aa 91 07 12 01 00 02 00 03 01"
+    },
+    {
+      "line_count": 5
+    },
+    {
+      "exit": null
+    }
+  ]
+}

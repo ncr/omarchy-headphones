@@ -528,6 +528,17 @@ no audio dropout, see
 [`docs/captures/jbl-tune230nc-tws-exit1-channel-cycle.txt`](docs/captures/jbl-tune230nc-tws-exit1-channel-cycle.txt).
 An address rotating in the middle of a session was not caught there.
 
+A second pair of **JBL Wave Buds 2** (classic `50:1B:6A:0A:DC:56`, the same
+modalias `bluetooth:v0ECBp2100d001F` and the same twelve UUIDs) announces Fast
+Pair model id `da3f22` instead of `ea59a0`. Its GATT tree is the same handle for
+handle, so its row in `MODELS` carries the same two handles. All four modes were
+set and reported back on it, verbatim in
+[`docs/captures/jbl-wave-buds-2-da3f22.txt`](docs/captures/jbl-wave-buds-2-da3f22.txt),
+with the `bluetoothctl info` listing in
+[`docs/captures/jbl-wave-buds-2-da3f22-bluetoothctl.txt`](docs/captures/jbl-wave-buds-2-da3f22-bluetoothctl.txt).
+Its owner read the battery in the running plugin (left 100%, right 90%, case
+45%); its Fast Pair frames, a reconnect and the touch control were not captured.
+
 ## Sony MDR v2 — the listening mode on the WH-CH720N
 
 A different headset and a different protocol, on a channel Sony serves itself:
