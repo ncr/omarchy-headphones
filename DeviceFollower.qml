@@ -203,6 +203,7 @@ Item {
   // UUIDs arrived and then never ran sony-bridge.
   readonly property bool classicWanted: useModeControl && classicEnabled && connected
     && classicBridgePath !== ""
+    && (!Model.needsBleAddress(controlBackend) || (useFastPair && bleAddress !== ""))
     && !addressParked
   property bool classicArmed: false
   onClassicWantedChanged: {
@@ -268,6 +269,10 @@ Item {
   // has it, the moment before its first line: wearSupported is what tells
   // "not worn" from "does not say".
   readonly property bool wearSupported: ancState.worn !== undefined
+  // What a bridge reports beyond the mode (EQ, VoiceAware, auto power-off):
+  // the panel draws a row per key it finds here.
+  readonly property var settings: (ancLive && ancState.settings && typeof ancState.settings === "object"
+    && !Array.isArray(ancState.settings)) ? ancState.settings : ({})
   readonly property bool worn: ancState.worn !== false
 
   // Whichever bridge this device calls for. They are exclusive — the backend is
@@ -284,6 +289,8 @@ Item {
     // bridges serve the device's own channel and do not care whether Fast Pair
     // is on.
     if (!classicBackend && !useFastPair)
+      return "needs Fast Pair for the BLE address"
+    if (Model.needsBleAddress(controlBackend) && !useFastPair)
       return "needs Fast Pair for the BLE address"
     return ancErrorRaw
   }
@@ -406,7 +413,7 @@ Item {
     }
     if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return
     var carried = ["available", "level", "voice", "worn", "strength",
-                   "ancLevel", "ancLevels", "latency", "battery"]
+                   "ancLevel", "ancLevels", "latency", "battery", "settings"]
     for (var i = 0; i < carried.length; i++) {
       var key = carried[i]
       if (modeScopedLevels && (key === "level" || key === "strength")) continue
@@ -596,6 +603,13 @@ Item {
   function setLatency(on) {
     if (!latencyKnown || !classicBridge.running) return false
     classicBridge.write("latency " + (on ? "on" : "off") + "\n")
+    return true
+  }
+
+  // Send a settings command (eq, voiceaware, autooff, etc.) to the active bridge.
+  function sendSetting(command) {
+    if (!ancLive || !classicBridge.running) return false
+    classicBridge.write(String(command) + "\n")
     return true
   }
 
@@ -828,7 +842,8 @@ Item {
     command: follower.classicBridgePath === ""
       ? ["true"]
       : [follower.classicBridgePath].concat(Model.bridgeArgs(follower.controlBackend, {
-          address: follower.address, uuid: follower.bridgeUuid, name: follower.reportedName }))
+          address: follower.address, uuid: follower.bridgeUuid, name: follower.reportedName,
+          bleAddress: follower.bleAddress }))
     stdinEnabled: true
     stdout: SplitParser {
       onRead: function(line) { follower.applyAncLine(line) }
@@ -871,17 +886,20 @@ Item {
           : "the listening-mode link dropped (exit " + exitCode + ")")
       }
 
-      // Nothing cycles this bridge on purpose: the channel is the device's own
-      // and its address is this follower's, so there is no rotated address to
-      // follow and no re-aiming to do. Every exit waits out its backoff.
+      var deliberate = follower.classicRestartWanted
+      follower.classicRestartWanted = false
       follower.classicEnabled = false
-      classicRestart.interval = follower.service
-        ? follower.service.ancBackoffFor(follower.address) : 10000
-      if ((exitCode === 1 || exitCode === 4) && follower.service)
+      classicRestart.interval = deliberate ? 600
+        : (follower.service ? follower.service.ancBackoffFor(follower.address) : 10000)
+      if (!deliberate && (exitCode === 1 || exitCode === 4) && follower.service)
         follower.service.bumpAncBackoff(follower.address)
+      if (!deliberate && exitCode === 1 && Model.needsBleAddress(follower.controlBackend) && follower.service)
+        follower.service.cycleChannel(follower.address)
       classicRestart.restart()
     }
   }
+
+  property bool classicRestartWanted: false
 
   Timer {
     id: classicRestart
@@ -912,5 +930,12 @@ Item {
 
   // The BLE address rotates. When the Message Stream reports a new one the old
   // link is stale, so the bridge is restarted against the new address.
-  onBleAddressChanged: if (bleAddress !== "") bounceAncBridge()
+  onBleAddressChanged: {
+    if (bleAddress === "") return
+    bounceAncBridge()
+    if (Model.needsBleAddress(controlBackend) && classicBridge.running) {
+      classicRestartWanted = true
+      classicEnabled = false
+    }
+  }
 }

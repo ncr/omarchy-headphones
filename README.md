@@ -181,9 +181,11 @@ Headphones not on the list? [Add yours](#add-your-own-headphones).
 <table>
 <tr>
 <td width="50%"><img src="docs/gallery/nothing-ear-3.png" alt="Nothing Ear (3): left, right and case, Off / ANC / Ambient, the ANC level row and the low-latency switch" width="100%"></td>
+<td width="50%"><img src="docs/gallery/jbl-tune-520bt.png" alt="JBL Tune 520BT: one battery (33%), Equalizer switch, 10-band EQ curve (Jazz) with six preset buttons, and More settings collapsed" width="100%"></td>
 </tr>
 <tr>
 <td align="center">Nothing Ear (3) — <a href="https://github.com/lcd1232">@lcd1232</a></td>
+<td align="center">JBL Tune 520BT — <a href="https://github.com/tranquilly">@tranquilly</a></td>
 </tr>
 </table>
 
@@ -225,6 +227,7 @@ same idea, built for Apple's own protocol, and the plugin this one is modelled o
 | JBL TUNE230NC TWS (earbuds) | <img src="docs/icons/yes.svg" width="14" alt="yes"> left, right, case | <img src="docs/icons/yes.svg" width="14" alt="yes"> Off · ANC · Ambient · TalkThru              | [@ncr](https://github.com/ncr) |
 | JBL Wave Buds 2 (earbuds)   | <img src="docs/icons/yes.svg" width="14" alt="yes"> left, right, case | <img src="docs/icons/yes.svg" width="14" alt="yes"> Off · ANC · Ambient · TalkThru              | [@carlosr-sh](https://github.com/carlosr-sh), [@tranquilly](https://github.com/tranquilly) |
 | JBL Tour Pro 3 (earbuds)    | <img src="docs/icons/yes.svg" width="14" alt="yes"> left, right, case | <img src="docs/icons/yes.svg" width="14" alt="yes"> Off · ANC · Ambient · TalkThru (follows changes made on the earbuds too) · ANC strength and Ambient level 1–7 · wear pause/resume | [@rickthestig](https://github.com/rickthestig) |
+| JBL Tune 520BT (on-ear)     | <img src="docs/icons/yes.svg" width="14" alt="yes"> one figure (1% precision over BLE) | <img src="docs/icons/no.svg" width="14" alt="no"> none (no ANC/Ambient hardware) · EQ presets · VoiceAware · Auto power-off · Smart audio (Normal/Video) · L/R balance · Voice prompts · SafeSound | [@tranquilly](https://github.com/tranquilly) |
 | Sony WH-CH720N (over-ear)   | <img src="docs/icons/yes.svg" width="14" alt="yes"> one figure        | <img src="docs/icons/yes.svg" width="14" alt="yes"> Off · ANC · Ambient (level, Focus on Voice) | [@ncr](https://github.com/ncr) |
 | Sony WH-1000XM5 (over-ear)  | <img src="docs/icons/yes.svg" width="14" alt="yes"> one figure        | <img src="docs/icons/yes.svg" width="14" alt="yes"> Off · ANC · Ambient (level, Focus on Voice) | [@huynguyendinhquang](https://github.com/huynguyendinhquang) |
 | Sony WH-1000XM6 (over-ear)  | <img src="docs/icons/yes.svg" width="14" alt="yes"> one figure        | <img src="docs/icons/yes.svg" width="14" alt="yes"> Off · ANC · Ambient (level, Focus on Voice) · wear pause/resume | [@f-iacono](https://github.com/f-iacono) |

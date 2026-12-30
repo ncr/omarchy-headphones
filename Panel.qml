@@ -185,6 +185,10 @@ Panel {
   readonly property bool levelRowVisible: modeRowVisible && ancLevelOptions.length > 0
   readonly property bool latencyRowVisible: modeRowVisible && latencyKnown
 
+  // ---- What the bridge reports beyond the mode, drawn by HeadsetSettings.qml.
+  readonly property var deviceSettings: useModeControl && current ? current.settings : ({})
+  readonly property bool hasSettings: Object.keys(deviceSettings).length > 0
+
   // The level waiting on the debounce below, and -1 with nothing waiting.
   property int pendingAmbientLevel: -1
   // The level last asked for, until the headset says it happened, and what the
@@ -265,8 +269,11 @@ Panel {
   readonly property string keyHint: {
     var parts = ["r Refresh"]
     if (followed.length > 1) parts.push(", . Device")
+    if (hasSettings && headsetSettings.eq !== "") parts.push("e Equalizer")
+    if (hasSettings && headsetSettings.hasMore) parts.push("m More")
     parts.push("b Bluetooth", "v Volume", "tab Next panel")
-    return parts.join(" · ")
+    // A key and its name never part: the line breaks between two of them.
+    return parts.map(function(part) { return part.replace(/ /g, "\u00a0") }).join(" · ")
   }
 
   // Nothing followed is nothing to draw. Otherwise the same rule as before:
@@ -596,6 +603,9 @@ Panel {
         else if (t === "]") root.stepLevel(1)
         else if (t === "f" || t === "F") root.toggleAmbientVoice()
         else if (t === "g" || t === "G") root.toggleLatency()
+        // Only on a device with settings, so neither can take a mode's letter.
+        else if (root.hasSettings && (t === "e" || t === "E")) headsetSettings.nextPreset()
+        else if (root.hasSettings && (t === "m" || t === "M")) headsetSettings.expanded = !headsetSettings.expanded
         // The two device keys, punctuation for the same reason the brackets
         // are: every letter here already belongs to a mode or to a panel, and
         // , and . sit next to each other under the hand that is on the keys.
@@ -989,6 +999,18 @@ Panel {
               onToggled: root.toggleLatency()
             }
           }
+        }
+
+        // ---- Everything else a headset lets you set. Not there at all on a
+        //      device whose bridge reports no `settings`.
+        HeadsetSettings {
+          id: headsetSettings
+          width: parent.width
+          settings: root.deviceSettings
+          foreground: root.foreground
+          dim: root.dim
+          fontFamily: root.fontFamily
+          onCommand: function(line) { if (root.current) root.current.sendSetting(line) }
         }
 
         // Where the row would have been, when the bridge has a reason it is not
@@ -1457,7 +1479,9 @@ Panel {
       color: root.foreground
       font.family: root.fontFamily
       font.pixelSize: Style.font.body
-      width: Math.ceil(labelMetrics.width)
+      // A pixel over the measure: at a fractional advance the exact width is
+      // a hair too narrow, and "Battery" came out as "Batte…".
+      width: Math.ceil(labelMetrics.advanceWidth) + 1
       elide: Text.ElideRight
       anchors.left: rowGlyph.right
       anchors.leftMargin: Style.spacing.md
