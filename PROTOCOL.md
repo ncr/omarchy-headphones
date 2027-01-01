@@ -3111,3 +3111,78 @@ All 14 live read/write/restore checks through `jblrtk-bridge` passed (exit 0,
 including `eq off` → `off` and `eq jazz` → `jazz`). Commands `0x91`, `0x42`,
 `0x51`, `0x77`, `0x23`, `0x9e`, `0x9d`, `0x9f`, `0x78`, `0x79`, `0x40` and
 `0xa2` returned `aa ee` error frames and are not exposed.
+
+## Moondrop Space Travel 2 — GAIA V3 on SPP
+
+Confirmed on a **Moondrop Space Travel 2** (reported name `Space Travel 2`) on
+BlueZ 5.88 (`7.3.11-2-omarchy`). The command numbers follow Qualcomm GAIA V3 as
+used by Gadgetbridge's Moondrop support; only the audio-curation mode get and
+set were sent, and both worked. The capture is
+[`docs/captures/moondrop-space-travel-2.txt`](docs/captures/moondrop-space-travel-2.txt),
+the SDP record
+[`docs/captures/moondrop-space-travel-2-bluetoothctl.txt`](docs/captures/moondrop-space-travel-2-bluetoothctl.txt).
+
+`bluetoothctl info` lists standard audio profiles plus Serial Port:
+
+| UUID | What it is | Answers? |
+|---|---|---|
+| `00001101-0000-1000-8000-00805f9b34fb` | standard SPP | **Yes: the GAIA V3 frames below** |
+| `df21fe2c-2515-4fdb-8886-f12c4d67927c` | Fast Pair Message Stream | **absent** |
+| `00001100-d102-11e1-9b23-00025b00a5a5` | CSR GAIA | **absent**: the `xiaomi` row does not claim these earbuds |
+
+The widget picks the backend from the reported name (`Space Travel 2`) and SPP
+together, like TOZO, Huawei and EarFun. The channel is opened with a Profile1
+for SPP, `Role` `client`, asynchronous `ConnectProfile` (retried on
+`br-connection-create-socket` / `br-connection-busy`).
+
+### Frames
+
+```
+FF 04 00 <len u8> <vendor u16be = 001D> <command u16be> <payload>
+```
+
+No checksum. Version `04`, flags `00`, vendor `001D` both ways. The command
+word packs `(feature << 9) | (pdu_type << 7) | pdu_id` with PDU type `0x00`
+for commands and `0x02` for responses.
+
+### The noise control
+
+Audio curation is feature `0x08`: get is PDU `0x03` (`1003` -> response
+`1103`), set is PDU `0x04` (`1004`).
+
+```
+->  ff 04 00 00 00 1d 10 03                 get
+<-  ff 04 00 04 00 1d 11 03 00 01 00 00     off           (slot 00)
+<-  ff 04 00 04 00 1d 11 03 01 01 00 00     anc           (slot 01)
+<-  ff 04 00 04 00 1d 11 03 02 01 00 00     transparency  (slot 02)
+->  ff 04 00 01 00 1d 10 04 04              set: transparency (bitmask 1 << slot: 01 off, 02 anc, 04 transparency)
+                                            (nothing comes back)
+```
+
+A set is answered by nothing: no acknowledgement and no announcement. While the
+mode change is in flight (~1.7 to 4.8 s in the capture), gets either answer the
+old slot or are held until the transition finishes. All three modes were set,
+confirmed by readback, and restored to the initial mode (`anc`).
+
+### The battery
+
+BlueZ `Battery1` reports one overall percentage (`Battery Percentage: 0x50` /
+80% in the capture). No Fast Pair stream is advertised, and no spontaneous
+battery frames were seen on SPP during capture, so the bridge reports modes
+only.
+
+Not tried: firmware reads, EQ presets, touch bindings, charging state, or
+spontaneous per-bud battery pushes.
+
+### In the widget
+
+[`moondrop-bridge`](moondrop-bridge) follows [`BRIDGE.md`](BRIDGE.md): the
+Classic address and reported name (`Space Travel 2`), the JSON line, stdin
+`set <mode>`, the four exit codes. A name with no row is exit 4.
+
+```json
+{"modes": true, "mode": "anc", "available": ["off","anc","ambient"]}
+```
+
+After a set it asks every second, six times at most, until the earbuds report
+the mode that was set; the line changes only when they do.

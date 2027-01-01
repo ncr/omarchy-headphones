@@ -671,6 +671,15 @@ var BACKENDS = [
     modelNames: ["EarFun Air Pro 4"],
     modelUuids: ["00001101-0000-1000-8000-00805f9b34fb"],
     args: ["address", "name"] },
+  { name: "moondrop", bridge: "moondrop-bridge",
+    // Noise control (Off / ANC / Transparency) on plain SPP over Qualcomm
+    // GAIA V3 (vendor 0x001D); battery comes from BlueZ Battery1 (no Fast Pair
+    // stream in the SDP record). Claimed by the reported name and SPP, like
+    // TOZO, Huawei and EarFun above.
+    modelNames: ["Space Travel 2"],
+    modelUuids: ["00001101-0000-1000-8000-00805f9b34fb"],
+    args: ["address", "name"],
+    modeLabels: { ambient: "Transparency" } },
   { name: "airoha", bridge: "airoha-bridge",
     // Off / ANC / Ambient / TalkThru over Airoha RACE on the vendor RFCOMM
     // channel in the record. These earbuds have no excelpoint.com service, so

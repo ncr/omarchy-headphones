@@ -1,8 +1,8 @@
 # The bridge contract
 
 A bridge is one process that holds one link to one device and mirrors its
-listening mode — or, where the device has none, its battery. Thirteen exist — `jbl-bridge`, `sony-bridge`, `samsung-bridge`,
-`nothing-bridge`, `xiaomi-bridge`, `soundcore-bridge`, `oppo-bridge`, `bose-bridge`, `tozo-bridge`, `huawei-bridge`, `redmi-bridge`, `earfun-bridge`, `airoha-bridge` — and the shell does not
+listening mode — or, where the device has none, its battery. Fourteen exist — `jbl-bridge`, `sony-bridge`, `samsung-bridge`,
+`nothing-bridge`, `xiaomi-bridge`, `soundcore-bridge`, `oppo-bridge`, `bose-bridge`, `tozo-bridge`, `huawei-bridge`, `redmi-bridge`, `earfun-bridge`, `airoha-bridge`, `moondrop-bridge` — and the shell does not
 care which is running: they all print the same lines, read the same commands
 and end the same four ways. This file is that contract, written once. A
 bridge's docstring says what is particular to its protocol and points here
@@ -233,3 +233,15 @@ make (`0E`, `F4`) is answered, because they repeat it until it is. And the
 battery is also read from their status reports, which carry it with the
 charging bit. The line is the Buds 5's: `available` `off`, `anc`, `ambient`
 and the `battery` object.
+
+
+### Moondrop Space Travel 2 extension
+
+`moondrop-bridge <classic-address> <reported-name>` opens standard SPP through
+a Profile1 and accepts only its owner's model row (`Space Travel 2`); a name
+with no row is exit 4. It speaks Qualcomm GAIA V3 (vendor `0x001D`) and reports
+the mode only, `available` `off`, `anc`, `ambient` (labelled Transparency in
+the panel): the battery comes from BlueZ Battery1. The earbuds neither
+acknowledge a set nor announce a change, so after a set the bridge asks every
+second, at most six times, until they report the mode that was set, and asks
+again every 10 s besides. Exit 3 means the mode get went unanswered twice.
