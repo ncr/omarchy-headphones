@@ -1,0 +1,177 @@
+{
+  "model": "Space Travel 2",
+  "owner": "ujo4eva",
+  "bridge": "moondrop-bridge",
+  "capture": "docs/captures/moondrop-space-travel-2.txt",
+  "notes": "Noise control on standard SPP, Qualcomm GAIA V3 frames with vendor 001D and no checksum. Get 1003 is answered by 1103 <slot> 01 00 00: 00 off, 01 noise cancelling, 02 transparency (ambient). Set 1004 <bitmask> (01 off, 02 anc, 04 transparency) is not acknowledged and the get answers the old slot until the change finishes (~1.7-4.8 s), so the bridge asks again every second until the earbuds agree. The frames fed here are section 3 of the capture, tools/moondrop_probe.py --cycle ambient,off,anc. Battery comes from BlueZ Battery1 (no Fast Pair stream in the SDP record).",
+  "session": {},
+  "steps": [
+    {
+      "call": "open",
+      "note": "the channel is up: ask for the mode"
+    },
+    {
+      "sent": [
+        "ff 04 00 00 00 1d 10 03"
+      ]
+    },
+    {
+      "device": "ff 04 00 04 00 1d 11 03 01 01 00 00",
+      "note": "anc, as the earbuds were"
+    },
+    {
+      "lines": [
+        {
+          "modes": true,
+          "mode": "anc",
+          "available": [
+            "off",
+            "anc",
+            "ambient"
+          ]
+        }
+      ]
+    },
+    {
+      "command": "set ambient"
+    },
+    {
+      "sent_last": "ff 04 00 01 00 1d 10 04 04"
+    },
+    {
+      "line_count": 1,
+      "note": "no acknowledgement comes, and the bridge does not print the mode on the strength of having sent it"
+    },
+    {
+      "call": "recheck",
+      "note": "the readback, RECHECK_MS after the set"
+    },
+    {
+      "sent_last": "ff 04 00 00 00 1d 10 03"
+    },
+    {
+      "device": "ff 04 00 04 00 1d 11 03 01 01 00 00",
+      "note": "the change is not done yet: the get still answers anc"
+    },
+    {
+      "line_count": 1
+    },
+    {
+      "call": "recheck"
+    },
+    {
+      "device": "ff 04 00 04 00 1d 11 03 02 01 00 00"
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ]
+      }
+    },
+    {
+      "call": "recheck",
+      "note": "the earbuds agree: no further ask"
+    },
+    {
+      "sent_last": "ff 04 00 00 00 1d 10 03"
+    },
+    {
+      "state": {
+        "rechecks": 0
+      }
+    },
+    {
+      "command": "set off"
+    },
+    {
+      "sent_last": "ff 04 00 01 00 1d 10 04 01"
+    },
+    {
+      "call": "recheck"
+    },
+    {
+      "device": "ff 04 00 04 00 1d 11 03 02 01 00 00"
+    },
+    {
+      "call": "recheck"
+    },
+    {
+      "device": "ff 04 00 04 00 1d 11 03 00 01 00 00"
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "off",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ]
+      }
+    },
+    {
+      "command": "set anc"
+    },
+    {
+      "sent_last": "ff 04 00 01 00 1d 10 04 02"
+    },
+    {
+      "call": "recheck"
+    },
+    {
+      "device": "ff 04 00 04 00 1d 11 03 00 01 00 00"
+    },
+    {
+      "line_count": 3
+    },
+    {
+      "call": "recheck"
+    },
+    {
+      "device": "ff 04 00 04 00 1d 11 03 01 01 00 00"
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "anc",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ]
+      }
+    },
+    {
+      "command": "set talkthru",
+      "note": "not a mode these earbuds have: nothing goes out"
+    },
+    {
+      "command": "level 3"
+    },
+    {
+      "command": "voice on"
+    },
+    {
+      "sent": [
+        "ff 04 00 00 00 1d 10 03",
+        "ff 04 00 01 00 1d 10 04 04",
+        "ff 04 00 00 00 1d 10 03",
+        "ff 04 00 00 00 1d 10 03",
+        "ff 04 00 01 00 1d 10 04 01",
+        "ff 04 00 00 00 1d 10 03",
+        "ff 04 00 00 00 1d 10 03",
+        "ff 04 00 01 00 1d 10 04 02",
+        "ff 04 00 00 00 1d 10 03",
+        "ff 04 00 00 00 1d 10 03"
+      ]
+    },
+    {
+      "exit": null
+    }
+  ]
+}

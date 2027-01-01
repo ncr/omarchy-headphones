@@ -1791,3 +1791,50 @@ Deno.test("JBL Tune 520BT is picked by its name and SPP UUID, and another JBL na
   assertEquals(Model.bridgeArgs("jblrtk", { bleAddress: "69:54:A9:87:E4:18", name: TUNE_520BT }),
     ["69:54:A9:87:E4:18", TUNE_520BT]);
 });
+
+// ---- Moondrop Space Travel 2: its SDP record, docs/captures/moondrop-space-travel-2-bluetoothctl.txt.
+
+const MOONDROP_NAME = "Space Travel 2";
+async function moondropUuids() {
+  return Model.uuidsFromBluetoothctl(await Deno.readTextFile(
+    new URL("../docs/captures/moondrop-space-travel-2-bluetoothctl.txt", import.meta.url)));
+}
+
+Deno.test("Moondrop Space Travel 2's own record and name select moondrop-bridge", async () => {
+  const ids = await moondropUuids();
+  assertEquals(ids.length, 6, "complete captured UUID list");
+  for (const uuids of [ids, [...ids].reverse(), ids.map(id => id.toUpperCase())]) {
+    assertEquals(Model.controlBackend(uuids, "", MOONDROP_NAME), "moondrop");
+    assertEquals(Model.controlBackend(uuids, BLE_ADDRESS, MOONDROP_NAME), "moondrop");
+  }
+  assertEquals(Model.bridgeFor("moondrop"), "moondrop-bridge");
+  assertEquals(Model.isClassicBackend("moondrop"), true);
+  assertEquals(Model.bridgeArgs("moondrop", { address: "AA:BB:CC:00:00:03", name: MOONDROP_NAME }),
+    ["AA:BB:CC:00:00:03", MOONDROP_NAME]);
+  assertEquals(Model.fastPairWithoutBattery("moondrop"), false);
+  assertEquals(Model.hasAmbientDial("moondrop"), false);
+  assertEquals(Model.modeOptions(["off", "anc", "ambient"], "moondrop").map(o => o.label),
+    ["Off", "ANC", "Transparency"]);
+});
+
+Deno.test("neither the Moondrop name nor its record alone is the claim", async () => {
+  const ids = await moondropUuids();
+  const withoutSpp = ids.filter(id => id !== "00001101-0000-1000-8000-00805f9b34fb");
+  assertEquals(Model.controlBackend(withoutSpp, "", MOONDROP_NAME), "");
+  assertEquals(Model.controlBackend(ids, "", ""), "");
+  assertEquals(Model.controlBackend(ids, "", "Space Travel"), "");
+  assertEquals(Model.controlBackend(ids, "", "Space Travel 2 Ultra"), "");
+  assertEquals(Model.controlBackend(ids, BLE_ADDRESS, ""), "jbl");
+  assertEquals(Model.controlBackend(withoutSpp, BLE_ADDRESS, MOONDROP_NAME), "jbl");
+});
+
+Deno.test("the Moondrop row takes no other device's claim", () => {
+  for (const device of DEVICES) {
+    assertEquals(Model.controlBackend(device.uuids, device.bleAddress, MOONDROP_NAME),
+      device.backend, device.model);
+  }
+  assertEquals(Model.controlBackend(["00001101-0000-1000-8000-00805f9b34fb"], "", "EarFun Air Pro 4"), "earfun");
+  assertEquals(Model.controlBackend(["00001101-0000-1000-8000-00805f9b34fb"], "", "HUAWEI FreeBuds SE 2"), "huawei");
+  assertEquals(Model.controlBackend(["00001101-0000-1000-8000-00805f9b34fb"], "", "TOZO NC9 Pro"), "tozo");
+  assertEquals(Model.controlBackend(REDMI_BUDS_5_UUIDS, BLE_ADDRESS, "Redmi Buds 5"), "redmi");
+});

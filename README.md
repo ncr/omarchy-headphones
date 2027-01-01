@@ -1,6 +1,6 @@
 # Omaphones for Omarchy
 
-<p align="center"><b>JBL</b> &nbsp;·&nbsp; <b>Sony</b> &nbsp;·&nbsp; <b>Samsung</b> &nbsp;·&nbsp; <b>Nothing / CMF</b> &nbsp;·&nbsp; <b>Soundcore</b> &nbsp;·&nbsp; <b>Xiaomi</b> &nbsp;·&nbsp; <b>OPPO</b> &nbsp;·&nbsp; <b>Bose</b> &nbsp;·&nbsp; <b>TOZO</b> &nbsp;·&nbsp; <b>Huawei</b> &nbsp;·&nbsp; <b>Redmi</b> &nbsp;·&nbsp; <b>EarFun</b> &nbsp;·&nbsp; <b>QCY</b></p>
+<p align="center"><b>JBL</b> &nbsp;·&nbsp; <b>Sony</b> &nbsp;·&nbsp; <b>Samsung</b> &nbsp;·&nbsp; <b>Nothing / CMF</b> &nbsp;·&nbsp; <b>Soundcore</b> &nbsp;·&nbsp; <b>Xiaomi</b> &nbsp;·&nbsp; <b>OPPO</b> &nbsp;·&nbsp; <b>Bose</b> &nbsp;·&nbsp; <b>TOZO</b> &nbsp;·&nbsp; <b>Huawei</b> &nbsp;·&nbsp; <b>Redmi</b> &nbsp;·&nbsp; <b>EarFun</b> &nbsp;·&nbsp; <b>Moondrop</b> &nbsp;·&nbsp; <b>QCY</b></p>
 
 <p align="center"><b>Battery levels and noise-cancellation control for Bluetooth headphones, in the Omarchy bar.</b></p>
 
@@ -198,7 +198,7 @@ Headphones not on the list? [Add yours](#add-your-own-headphones).
   anything. Or, with `solidIcon`, one colour: the bar's own, the alert colour when low.
 - **Noise control** — Off / ANC / Ambient / TalkThru, from the panel or a key.
   JBL, Sony, Samsung, Nothing / CMF, Soundcore, Xiaomi Buds 5 Pro, Redmi Buds 5 and 3 Pro, OPPO Enco Air3 Pro,
-  EarFun Air Pro 4, Bose QC45, QC35 and QuietComfort Headphones today; built to learn
+  EarFun Air Pro 4, Moondrop Space Travel 2, Bose QC45, QC35 and QuietComfort Headphones today; built to learn
   your brand. Sony and Soundcore add the ambient level with Focus on Voice or
   wind noise reduction; Nothing / CMF the ANC strength (Low / Mid / High / Adaptive)
   and a low-latency switch, the Bose QC35 grades its ANC Low or High, and the
@@ -240,6 +240,7 @@ same idea, built for Apple's own protocol, and the plugin this one is modelled o
 | Redmi Buds 5 (earbuds)      | <img src="docs/icons/yes.svg" width="14" alt="yes"> left, right, case | <img src="docs/icons/yes.svg" width="14" alt="yes"> Off · ANC · Transparency                    | [@quocldce-sys](https://github.com/quocldce-sys) |
 | Redmi Buds 3 Pro (earbuds)  | <img src="docs/icons/yes.svg" width="14" alt="yes"> left, right, case | <img src="docs/icons/yes.svg" width="14" alt="yes"> Off · ANC · Transparency                    | [@osteotek](https://github.com/osteotek) |
 | EarFun Air Pro 4 (earbuds)  | <img src="docs/icons/yes.svg" width="14" alt="yes"> left, right, case (Fast Pair) | <img src="docs/icons/yes.svg" width="14" alt="yes"> Off · ANC · Ambient                          | [@UnFik](https://github.com/UnFik) |
+| Moondrop Space Travel 2 (earbuds) | <img src="docs/icons/yes.svg" width="14" alt="yes"> one figure (BlueZ) | <img src="docs/icons/yes.svg" width="14" alt="yes"> Off · ANC · Transparency                     | [@ujo4eva](https://github.com/ujo4eva) |
 | OPPO Enco Air3 Pro (earbuds) | <img src="docs/icons/yes.svg" width="14" alt="yes"> left, right, case | <img src="docs/icons/yes.svg" width="14" alt="yes"> Off · ANC · Ambient | [@Aryan447](https://github.com/Aryan447) |
 | Bose QC45 (over-ear)         | <img src="docs/icons/yes.svg" width="14" alt="yes"> one figure        | <img src="docs/icons/yes.svg" width="14" alt="yes"> ANC · Ambient (no Off) | [@Driskol](https://github.com/Driskol) |
 | Bose QC35 (over-ear)         | <img src="docs/icons/yes.svg" width="14" alt="yes"> one figure        | <img src="docs/icons/yes.svg" width="14" alt="yes"> Off · ANC (Low / High) — no Ambient | [@pedrohfp](https://github.com/pedrohfp) |

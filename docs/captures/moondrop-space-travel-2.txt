@@ -1,0 +1,103 @@
+Moondrop Space Travel 2 (reported name "Space Travel 2"), connected to a laptop
+(Arch / Omarchy, kernel 7.3.11-2-omarchy, BlueZ 5.88) on 2027-01-01. Owner:
+@ujo4eva. The Classic address is masked as AA:BB:CC:00:00:03; nothing else is.
+
+Channel: standard SPP, UUID 00001101-0000-1000-8000-00805f9b34fb, opened by an
+org.bluez.Profile1 registration and ConnectProfile. Frames are Qualcomm GAIA V3,
+no checksum: FF 04 00 <len u8> <vendor u16 BE = 001D> <command u16 BE> <payload>.
+Command word is (feature << 9) | (pdu_type << 7) | pdu_id. Audio curation is
+feature 0x08: command 1003 (PDU type 0x00, PDU 0x03) gets the mode; response
+1103 (PDU type 0x02, PDU 0x03) carries a four-byte payload <slot> 01 00 00 with
+slot 00 = off, 01 = anc, 02 = transparency (ambient). Command 1004 (PDU 0x04)
+sets the mode with a one-byte bitmask (1 << slot): 01 = off, 02 = anc, 04 =
+transparency. The command numbers match Gadgetbridge's Moondrop support. Only
+1003 and 1004 were sent; no other features were probed.
+
+No Fast Pair Message Stream UUID is in the SDP record; overall battery is
+reported through BlueZ Battery1 (Battery Percentage: 0x50 / 80%). No unasked
+frames arrived during either session below.
+
+Every time is the time the read returned, from the start of that run.
+
+== 1. Read-only get (scratch Profile1 probe, 3 s listen)
+
+  0.000s TX  ff 04 00 00 00 1d 10 03  # get ANC mode
+  0.314s RX  ff 04 00 04 00 1d 11 03 01 01 00 00
+
+== 2. Set latency sweep (scratch Profile1 probe, readbacks 0.5 s apart, restored to anc)
+
+  0.000s TX  ff 04 00 00 00 1d 10 03  # initial get
+  0.343s RX  ff 04 00 04 00 1d 11 03 01 01 00 00
+  0.343s     frame ff 04 00 04 00 1d 11 03 01 01 00 00  # mode=anc payload=01 01 00 00
+  0.343s initial=anc
+  0.343s TX  ff 04 00 01 00 1d 10 04 04  # set ambient
+  0.844s TX  ff 04 00 00 00 1d 10 03  # readback 1 for ambient
+  0.897s RX  ff 04 00 04 00 1d 11 03 01 01 00 00
+  0.897s     frame ff 04 00 04 00 1d 11 03 01 01 00 00  # mode=anc payload=01 01 00 00
+  1.398s TX  ff 04 00 00 00 1d 10 03  # readback 2 for ambient
+  1.485s RX  ff 04 00 04 00 1d 11 03 01 01 00 00
+  1.485s     frame ff 04 00 04 00 1d 11 03 01 01 00 00  # mode=anc payload=01 01 00 00
+  1.986s TX  ff 04 00 00 00 1d 10 03  # readback 3 for ambient
+  2.087s RX  ff 04 00 04 00 1d 11 03 02 01 00 00
+  2.087s     frame ff 04 00 04 00 1d 11 03 02 01 00 00  # mode=ambient payload=02 01 00 00
+  2.087s confirmed ambient
+  2.087s TX  ff 04 00 01 00 1d 10 04 01  # set off
+  2.588s TX  ff 04 00 00 00 1d 10 03  # readback 1 for off
+  2.662s RX  ff 04 00 04 00 1d 11 03 02 01 00 00
+  2.662s     frame ff 04 00 04 00 1d 11 03 02 01 00 00  # mode=ambient payload=02 01 00 00
+  3.163s TX  ff 04 00 00 00 1d 10 03  # readback 2 for off
+  3.266s RX  ff 04 00 04 00 1d 11 03 02 01 00 00
+  3.266s     frame ff 04 00 04 00 1d 11 03 02 01 00 00  # mode=ambient payload=02 01 00 00
+  3.766s TX  ff 04 00 00 00 1d 10 03  # readback 3 for off
+  3.873s RX  ff 04 00 04 00 1d 11 03 00 01 00 00
+  3.873s     frame ff 04 00 04 00 1d 11 03 00 01 00 00  # mode=off payload=00 01 00 00
+  3.873s confirmed off
+  3.873s TX  ff 04 00 01 00 1d 10 04 02  # set anc
+  4.374s TX  ff 04 00 00 00 1d 10 03  # readback 1 for anc
+  4.447s RX  ff 04 00 04 00 1d 11 03 00 01 00 00
+  4.447s     frame ff 04 00 04 00 1d 11 03 00 01 00 00  # mode=off payload=00 01 00 00
+  4.947s TX  ff 04 00 00 00 1d 10 03  # readback 2 for anc
+  5.036s RX  ff 04 00 04 00 1d 11 03 00 01 00 00
+  5.036s     frame ff 04 00 04 00 1d 11 03 00 01 00 00  # mode=off payload=00 01 00 00
+  5.537s TX  ff 04 00 00 00 1d 10 03  # readback 3 for anc
+  5.613s RX  ff 04 00 04 00 1d 11 03 00 01 00 00
+  5.613s     frame ff 04 00 04 00 1d 11 03 00 01 00 00  # mode=off payload=00 01 00 00
+  6.114s TX  ff 04 00 00 00 1d 10 03  # readback 4 for anc
+  6.167s RX  ff 04 00 04 00 1d 11 03 01 01 00 00
+  6.167s     frame ff 04 00 04 00 1d 11 03 01 01 00 00  # mode=anc payload=01 01 00 00
+  6.167s confirmed anc
+  6.167s restored=anc ok=True
+
+== 3. tools/moondrop_probe.py --cycle ambient,off,anc --listen 3 AA:BB:CC:00:00:03
+
+  0.000s TX  ff 04 00 00 00 1d 10 03  # get the noise control
+  0.166s RX  ff 04 00 04 00 1d 11 03 01 01 00 00
+  0.167s     frame ff 04 00 04 00 1d 11 03 01 01 00 00  # noise control anc
+  0.167s initial mode: anc
+  0.167s TX  ff 04 00 01 00 1d 10 04 04  # set ambient
+  1.167s TX  ff 04 00 00 00 1d 10 03  # read it back
+  2.974s RX  ff 04 00 04 00 1d 11 03 02 01 00 00
+  2.974s     frame ff 04 00 04 00 1d 11 03 02 01 00 00  # noise control ambient
+  2.974s ambient: the earbuds agree
+  3.275s TX  ff 04 00 01 00 1d 10 04 01  # set off
+  4.275s TX  ff 04 00 00 00 1d 10 03  # read it back
+  7.399s RX  ff 04 00 04 00 1d 11 03 00 01 00 00
+  7.399s     frame ff 04 00 04 00 1d 11 03 00 01 00 00  # noise control off
+  8.279s TX  ff 04 00 00 00 1d 10 03  # read it back
+  9.026s RX  ff 04 00 04 00 1d 11 03 00 01 00 00
+  9.026s     frame ff 04 00 04 00 1d 11 03 00 01 00 00  # noise control off
+  9.026s off: the earbuds agree
+  9.327s TX  ff 04 00 01 00 1d 10 04 02  # set anc
+ 10.327s TX  ff 04 00 00 00 1d 10 03  # read it back
+ 10.430s RX  ff 04 00 04 00 1d 11 03 00 01 00 00
+ 10.430s     frame ff 04 00 04 00 1d 11 03 00 01 00 00  # noise control off
+ 11.431s TX  ff 04 00 00 00 1d 10 03  # read it back
+ 14.114s RX  ff 04 00 04 00 1d 11 03 01 01 00 00
+ 14.114s     frame ff 04 00 04 00 1d 11 03 01 01 00 00  # noise control anc
+ 14.114s anc: the earbuds agree
+ 14.414s TX  ff 04 00 01 00 1d 10 04 02  # set anc
+ 15.415s TX  ff 04 00 00 00 1d 10 03  # read it back
+ 15.530s RX  ff 04 00 04 00 1d 11 03 01 01 00 00
+ 15.531s     frame ff 04 00 04 00 1d 11 03 01 01 00 00  # noise control anc
+ 15.531s anc: the earbuds agree
+ 15.831s restored: anc
