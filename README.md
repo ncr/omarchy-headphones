@@ -189,6 +189,17 @@ Headphones not on the list? [Add yours](#add-your-own-headphones).
 </tr>
 </table>
 
+<table>
+<tr>
+<td width="50%"><img src="docs/gallery/moondrop-space-travel-2.png" alt="Moondrop Space Travel 2: one battery (80%), Off / ANC / Transparency" width="100%"></td>
+<td width="50%"></td>
+</tr>
+<tr>
+<td align="center">Moondrop Space Travel 2 — <a href="https://github.com/ujo4eva">@ujo4eva</a></td>
+<td align="center"></td>
+</tr>
+</table>
+
 ## What it does
 
 - **Battery level** — per earbud and the case, or the single battery of
