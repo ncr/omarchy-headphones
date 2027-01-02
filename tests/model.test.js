@@ -1791,3 +1791,44 @@ Deno.test("JBL Tune 520BT is picked by its name and SPP UUID, and another JBL na
   assertEquals(Model.bridgeArgs("jblrtk", { bleAddress: "69:54:A9:87:E4:18", name: TUNE_520BT }),
     ["69:54:A9:87:E4:18", TUNE_520BT]);
 });
+
+// ---- Skullcandy Crusher ANC 2: docs/captures/skullcandy-crusher-anc-2-bluetoothctl.txt.
+
+const CRUSHER_ANC_2 = "Crusher ANC 2";
+
+async function crusherAnc2Uuids() {
+  const record = await Deno.readTextFile(
+    new URL("../docs/captures/skullcandy-crusher-anc-2-bluetoothctl.txt", import.meta.url));
+  return Model.uuidsFromBluetoothctl(record);
+}
+
+Deno.test("Crusher ANC 2 is picked by its name and Airoha RACE UUID ahead of bose", async () => {
+  const ids = await crusherAnc2Uuids();
+  assertEquals(ids.length, 14, "complete captured UUID list");
+  for (const uuids of [ids, [...ids].reverse(), ids.map(id => id.toUpperCase())]) {
+    assertEquals(Model.controlBackend(uuids, "", CRUSHER_ANC_2), "skullcandy");
+    assertEquals(Model.controlBackend(uuids, "48:B4:41:00:00:01", CRUSHER_ANC_2), "skullcandy");
+  }
+  assertEquals(Model.bridgeFor("skullcandy"), "skullcandy-bridge");
+  assertEquals(Model.isClassicBackend("skullcandy"), true);
+  assertEquals(Model.isBleBackend("skullcandy"), false);
+  assertEquals(Model.bridgeArgs("skullcandy", { address: "AA:BB:CC:00:00:05", name: CRUSHER_ANC_2 }),
+    ["AA:BB:CC:00:00:05", CRUSHER_ANC_2]);
+  assertEquals(Model.modeOptions(["off", "anc", "ambient"], "skullcandy").map(o => o.label),
+    ["Off", "ANC", "Stay-Aware"]);
+});
+
+Deno.test("neither the Crusher ANC 2 name nor the Airoha UUID alone picks skullcandy", async () => {
+  const ids = await crusherAnc2Uuids();
+  const withoutRace = ids.filter(id => id !== "00000000-0000-0000-0099-aabbccddeeff");
+  assertEquals(Model.controlBackend(withoutRace, "", CRUSHER_ANC_2), "bose");
+  assertEquals(Model.controlBackend(ids, "", ""), "bose");
+  assertEquals(Model.controlBackend(ids, "", "Other Headset"), "bose");
+});
+
+Deno.test("the skullcandy row takes no other device's claim", () => {
+  for (const device of DEVICES) {
+    assertEquals(Model.controlBackend(device.uuids, device.bleAddress, CRUSHER_ANC_2),
+      device.backend, device.model);
+  }
+});

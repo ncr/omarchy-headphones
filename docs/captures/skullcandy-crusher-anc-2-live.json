@@ -1,0 +1,87 @@
+{
+  "time": "2027-01-02T01:23:00.700971+00:00",
+  "plugin": "00ce49a4151f06f3ac024609381090aa9a5924e8",
+  "device": "Crusher ANC 2",
+  "address": "AA:BB:CC:00:00:05 (masked)",
+  "status": "Crusher ANC 2 \u00b7 17%",
+  "initial": "ambient",
+  "bridge_pids": [
+    23114
+  ],
+  "checks": [
+    {
+      "action": "setModeFor",
+      "value": "off",
+      "response": "ok",
+      "reported": "off",
+      "seconds": 0.55
+    },
+    {
+      "action": "setModeFor",
+      "value": "anc",
+      "response": "ok",
+      "reported": "anc",
+      "seconds": 0.57
+    },
+    {
+      "action": "setModeFor",
+      "value": "ambient",
+      "response": "ok",
+      "reported": "ambient",
+      "seconds": 0.57
+    },
+    {
+      "action": "setModeFor",
+      "value": "talkthru",
+      "response": "unavailable",
+      "reported_after": "ambient",
+      "note": "not a mode these headphones have"
+    },
+    {
+      "action": "batteryFor",
+      "reported": "17"
+    },
+    {
+      "action": "chargingFor",
+      "reported": ""
+    },
+    {
+      "action": "refresh",
+      "reported": "ambient",
+      "battery": "17",
+      "verified": "mode persistence"
+    },
+    {
+      "action": "reconnect",
+      "reported": "ambient",
+      "seconds": 11.02,
+      "verified": "mode and battery recovery",
+      "bridge_before": [
+        23114
+      ],
+      "bridge_while_disconnected": [],
+      "status_while_disconnected": "Crusher ANC 2 \u00b7 not connected",
+      "bridge_after": [
+        25126
+      ],
+      "battery_after": "17"
+    },
+    {
+      "action": "setModeFor after reconnect",
+      "value": "anc",
+      "response": "ok",
+      "reported": "anc",
+      "seconds": 0.57
+    }
+  ],
+  "restoration": [
+    {
+      "action": "setModeFor",
+      "value": "ambient",
+      "reported": "ambient",
+      "ok": true
+    }
+  ],
+  "passed": true,
+  "status_end": "Crusher ANC 2 \u00b7 17%"
+}

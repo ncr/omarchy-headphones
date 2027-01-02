@@ -1,0 +1,571 @@
+#!/usr/bin/python3
+"""Hold one Bragi BOS AT SPP link and mirror Skullcandy Crusher ANC 2 state.
+
+    skullcandy-bridge <classic-address> <reported-name>
+
+Prints one JSON object per line, and reads one command per line:
+
+    stdout   {"modes": true, "mode": "ambient",
+              "available": ["off","anc","ambient"],
+              "battery": {"headset": 17, "charging": []}}
+             {"modes": false, "error": "..."}
+    stdin    set off | set anc | set ambient
+
+Exit codes, as BRIDGE.md defines:
+
+    0   clean stop: SIGTERM/SIGINT, or the widget closed the pipe
+    1   transient: the channel never opened, or closed under us
+    3   linked but silent / wrong device: connected, asked, did not authenticate
+        as Skullcandy or did not report its mode
+    4   setup failure: bad arguments, unknown model name, or missing Python modules
+
+Only the Crusher ANC 2 has a row in MODELS. It speaks Bragi BOS AT over
+standard SPP (`00001101-0000-1000-8000-00805f9b34fb`), using CRLF-terminated
+ASCII commands answered by `OK` or `ERROR`:
+
+    AT.DEVINFO?                  -> verifies `man: Skullcandy, Inc.`
+    AT.UIAUDIO?                  -> `anc: on|off`, `transparency: on|off`
+    AT.SYSINFO=battery           -> `.SYSINFO: local: <0-100>` (1% precision)
+    AT.UIAUDIO=anc,on            -> enables ANC (auto-disables transparency)
+    AT.UIAUDIO=anc,off           -> disables ANC -> Off
+    AT.UIAUDIO=transparency,on   -> enables Stay-Aware (auto-disables ANC)
+    AT.UIAUDIO=transparency,off  -> disables Stay-Aware -> Off
+
+`AT.LATENCY=gaming_mode,on|off` returned `ERROR` on firmware 5.1.0 (Latency
+Mode disabled in `AT.FEATURE=info,0,5`), so low latency is not exposed.
+See PROTOCOL.md and docs/captures/skullcandy-crusher-anc-2.txt.
+"""
+import collections
+import ctypes
+import json
+import os
+import re
+import signal
+import sys
+
+try:
+    import dbus
+    import dbus.mainloop.glib
+    import dbus.service
+    from gi.repository import GLib
+except ImportError as error:
+    sys.stdout.write(json.dumps({
+        "modes": False,
+        "error": "missing python dependency %s"
+                 % (getattr(error, "name", None) or error),
+    }) + "\n")
+    sys.stdout.flush()
+    sys.exit(4)
+
+try:
+    from gi.repository import GLibUnix
+    unix_signal_add = GLibUnix.signal_add
+except ImportError:
+    unix_signal_add = GLib.unix_signal_add
+
+UUID = "00001101-0000-1000-8000-00805f9b34fb"
+PROFILE_PATH = "/io/github/ncr/omaphones/skullcandy"
+USAGE = "usage: skullcandy-bridge <classic-address> <reported-name>"
+ADDRESS = re.compile(r"^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
+
+MODELS = {"Crusher ANC 2": {}}
+AVAILABLE = ["off", "anc", "ambient"]
+EXPECTED_MANUFACTURER = "Skullcandy, Inc."
+
+CMD_DEVINFO = "AT.DEVINFO?"
+CMD_UIAUDIO = "AT.UIAUDIO?"
+CMD_BATTERY = "AT.SYSINFO=battery"
+CMD_ANC_ON = "AT.UIAUDIO=anc,on"
+CMD_ANC_OFF = "AT.UIAUDIO=anc,off"
+CMD_TRANSPARENCY_ON = "AT.UIAUDIO=transparency,on"
+CMD_TRANSPARENCY_OFF = "AT.UIAUDIO=transparency,off"
+
+MAX_BUFFER = 8192
+MAX_REPLY_LINES = 64
+
+EXIT_TRANSIENT = 1
+EXIT_UNSUPPORTED = 3
+EXIT_SETUP = 4
+
+REPLY_TIMEOUT = 5
+CONNECT_TIMEOUT = 30
+CONNECT_DELAY = 500
+CONNECT_RETRY = 1000
+CONNECT_ATTEMPTS = 5
+FIRST_ANSWER_MS = 5000
+COMMAND_TIMEOUT_MS = 2500
+READBACK_MS = 350
+POLL_MS = 10000
+
+BATTERY_RE = re.compile(r"^(?:\.SYSINFO:\s*)?local:\s*(-?\d+)\s*$")
+
+
+def emit(payload):
+    try:
+        sys.stdout.write(json.dumps(payload, separators=(",", ":")) + "\n")
+        sys.stdout.flush()
+    except (BrokenPipeError, ValueError):
+        os._exit(0)
+
+
+def arm_parent_death_signal():
+    try:
+        libc = ctypes.CDLL("libc.so.6", use_errno=True)
+        libc.prctl(1, signal.SIGTERM)
+    except Exception:
+        return
+    if os.getppid() == 1:
+        os._exit(0)
+
+
+def parse_devinfo(lines):
+    """Return lowercased key/value dict from an AT.DEVINFO? reply, or None."""
+    info = {}
+    for line in lines:
+        text = line.strip()
+        if ":" in text and not text.startswith(".DEVINFO"):
+            key, value = text.split(":", 1)
+            info[key.strip().lower()] = value.strip()
+    return info or None
+
+
+def is_skullcandy(lines):
+    """True only when an AT.DEVINFO? reply identifies Skullcandy, Inc."""
+    info = parse_devinfo(lines)
+    if not info:
+        return False
+    return info.get("man") == EXPECTED_MANUFACTURER
+
+
+def parse_uiaudio(lines):
+    """Parse 'off', 'anc', or 'ambient' from an AT.UIAUDIO? reply, or None."""
+    anc = None
+    transparency = None
+    for line in lines:
+        text = line.strip().lower()
+        if text == "anc: on":
+            anc = True
+        elif text == "anc: off":
+            anc = False
+        elif text == "transparency: on":
+            transparency = True
+        elif text == "transparency: off":
+            transparency = False
+    if anc is None or transparency is None:
+        return None
+    if anc and transparency:
+        return None
+    if anc:
+        return "anc"
+    if transparency:
+        return "ambient"
+    return "off"
+
+
+def parse_battery(lines):
+    """Parse exact 0..100 integer percentage from AT.SYSINFO=battery, or None."""
+    for line in lines:
+        match = BATTERY_RE.match(line.strip())
+        if match:
+            value = int(match.group(1))
+            if 0 <= value <= 100:
+                return value
+            return None
+    return None
+
+
+def mode_commands(current, target):
+    """Verified AT command sequence to reach target mode from current mode."""
+    if target == "anc":
+        return [CMD_ANC_ON]
+    if target == "ambient":
+        return [CMD_TRANSPARENCY_ON]
+    if target == "off":
+        if current == "anc":
+            return [CMD_ANC_OFF]
+        if current == "ambient":
+            return [CMD_TRANSPARENCY_OFF]
+        return [CMD_ANC_OFF, CMD_TRANSPARENCY_OFF]
+    return []
+
+
+class Bridge:
+    def __init__(self, bus, address, name, loop):
+        self.bus = bus
+        self.address = address
+        self.name = name
+        self.loop = loop
+        self.exit_code = None
+        self.device = None
+        self.manager = None
+        self.registered = False
+        self.fd = None
+        self.watch = None
+        self.buffer = bytearray()
+        self.pending = ""
+        self.queue = collections.deque()
+        self.inflight = None
+        self.inflight_seq = 0
+        self.reply_lines = []
+        self.authenticated = False
+        self.last_mode = None
+        self.pending_target = None
+        self.battery = None
+        self.last_line = None
+        self.readback_seq = 0
+
+    def finish(self, code, message=None):
+        if self.exit_code is not None:
+            return False
+        self.exit_code = code
+        self.queue.clear()
+        self.inflight = None
+        if message:
+            emit({"modes": False, "error": message})
+        self.loop.quit()
+        return False
+
+    def unregister(self):
+        if self.watch is not None:
+            try:
+                GLib.source_remove(self.watch)
+            except Exception:
+                pass
+            self.watch = None
+        if self.fd is not None:
+            try:
+                os.close(self.fd)
+            except OSError:
+                pass
+            self.fd = None
+        if self.manager is not None and self.registered:
+            try:
+                self.manager.UnregisterProfile(PROFILE_PATH, timeout=REPLY_TIMEOUT)
+            except dbus.DBusException:
+                pass
+            self.registered = False
+
+    def register(self):
+        try:
+            device_path = find_device_path(self.bus, self.address)
+        except dbus.DBusException as error:
+            return self.finish(EXIT_TRANSIENT,
+                               "cannot reach BlueZ: %s" % error.get_dbus_message())
+        if not device_path:
+            return self.finish(EXIT_TRANSIENT,
+                               "no paired device with address %s" % self.address)
+        self.device = dbus.Interface(
+            self.bus.get_object("org.bluez", device_path), "org.bluez.Device1")
+        self.manager = dbus.Interface(
+            self.bus.get_object("org.bluez", "/org/bluez"), "org.bluez.ProfileManager1")
+        try:
+            self.manager.RegisterProfile(PROFILE_PATH, UUID, {
+                "Name": "Omaphones Skullcandy",
+                "Role": "client",
+                "RequireAuthentication": dbus.Boolean(False),
+                "RequireAuthorization": dbus.Boolean(False),
+            }, timeout=REPLY_TIMEOUT)
+        except dbus.DBusException as error:
+            return self.finish(EXIT_TRANSIENT,
+                               "cannot register the Skullcandy profile: %s"
+                               % error.get_dbus_message())
+        self.registered = True
+        GLib.timeout_add(CONNECT_DELAY, self.connect, 0)
+        return False
+
+    def connect(self, attempt):
+        if self.exit_code is not None or self.fd is not None:
+            return False
+
+        def failed(error):
+            if self.exit_code is not None or self.fd is not None:
+                return
+            message = error.get_dbus_message()
+            if "br-connection-busy" in str(message) and attempt + 1 < CONNECT_ATTEMPTS:
+                GLib.timeout_add(CONNECT_RETRY, self.connect, attempt + 1)
+                return
+            self.finish(EXIT_TRANSIENT, "cannot open the Skullcandy SPP channel: %s"
+                        % message)
+
+        try:
+            self.device.ConnectProfile(UUID, reply_handler=lambda: None,
+                                       error_handler=failed, timeout=CONNECT_TIMEOUT)
+        except dbus.DBusException as error:
+            failed(error)
+        return False
+
+    def opened(self, fd):
+        if self.exit_code is not None or self.fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+            return
+        self.fd = fd
+        self.watch = GLib.io_add_watch(fd, GLib.PRIORITY_DEFAULT,
+                                       GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR,
+                                       self.on_io)
+        self.enqueue(CMD_DEVINFO, "devinfo")
+        self.enqueue(CMD_UIAUDIO, "uiaudio")
+        self.enqueue(CMD_BATTERY, "battery")
+        GLib.timeout_add(FIRST_ANSWER_MS, self.first_answer_timeout)
+        GLib.timeout_add(POLL_MS, self.poll)
+
+    def write(self, data):
+        if self.fd is None or self.exit_code is not None:
+            return
+        try:
+            written = 0
+            while written < len(data):
+                written += os.write(self.fd, data[written:])
+        except OSError as error:
+            self.finish(EXIT_TRANSIENT, "the Skullcandy SPP channel closed: %s" % error)
+
+    def enqueue(self, cmd, kind):
+        if self.exit_code is not None:
+            return
+        self.queue.append((cmd, kind))
+        self.pump_queue()
+
+    def pump_queue(self):
+        if self.exit_code is not None or self.inflight is not None or not self.queue:
+            return
+        cmd, kind = self.queue.popleft()
+        self.inflight = (cmd, kind)
+        self.inflight_seq += 1
+        seq = self.inflight_seq
+        self.reply_lines = []
+        self.write((cmd + "\r\n").encode("ascii"))
+        if self.exit_code is None:
+            GLib.timeout_add(COMMAND_TIMEOUT_MS, self.command_timeout, seq)
+
+    def command_timeout(self, seq):
+        if self.exit_code is not None or self.inflight is None or seq != self.inflight_seq:
+            return False
+        _cmd, kind = self.inflight
+        self.inflight = None
+        self.reply_lines = []
+        if kind == "devinfo" and not self.authenticated:
+            return self.finish(EXIT_UNSUPPORTED, "the headset did not answer device info")
+        self.pump_queue()
+        return False
+
+    def first_answer_timeout(self):
+        if self.exit_code is None and self.last_mode is None:
+            return self.finish(EXIT_UNSUPPORTED, "the headset did not answer for its mode")
+        return False
+
+    def poll(self):
+        if self.exit_code is not None:
+            return False
+        if self.authenticated and self.inflight is None and not self.queue:
+            self.enqueue(CMD_UIAUDIO, "uiaudio")
+            self.enqueue(CMD_BATTERY, "battery")
+        return True
+
+    def readback(self, seq=None):
+        if seq is not None and seq != self.readback_seq:
+            return False
+        if self.exit_code is None:
+            self.enqueue(CMD_UIAUDIO, "uiaudio")
+        return False
+
+    def publish(self):
+        if self.last_mode is None:
+            return
+        line = {"modes": True, "mode": self.last_mode, "available": AVAILABLE}
+        if self.battery is not None:
+            line["battery"] = {"headset": self.battery, "charging": []}
+        if line != self.last_line:
+            self.last_line = line
+            emit(line)
+
+    def handle_reply(self, status):
+        if self.inflight is None:
+            return
+        _cmd, kind = self.inflight
+        lines = self.reply_lines
+        self.inflight = None
+        self.reply_lines = []
+
+        if kind == "devinfo":
+            if status != "OK" or not is_skullcandy(lines):
+                self.finish(EXIT_UNSUPPORTED, "the device is not a Skullcandy headset")
+                return
+            self.authenticated = True
+        elif kind == "uiaudio" and status == "OK":
+            mode = parse_uiaudio(lines)
+            if mode is not None:
+                self.last_mode = mode
+                if not any(k == "set" for _c, k in self.queue):
+                    self.pending_target = None
+                self.publish()
+        elif kind == "battery" and status == "OK":
+            level = parse_battery(lines)
+            if level is not None:
+                self.battery = level
+                self.publish()
+        self.pump_queue()
+
+    def parse_buffer(self):
+        while b"\n" in self.buffer:
+            raw_line, rest = self.buffer.split(b"\n", 1)
+            self.buffer = bytearray(rest)
+            text = raw_line.rstrip(b"\r").decode("utf-8", "replace")
+            stripped = text.strip()
+            if not stripped or stripped.startswith("Sink Status:"):
+                continue
+            if self.inflight is None:
+                continue
+            if stripped == "OK":
+                self.handle_reply("OK")
+            elif stripped == "ERROR":
+                self.handle_reply("ERROR")
+            else:
+                if len(self.reply_lines) < MAX_REPLY_LINES:
+                    self.reply_lines.append(text)
+            if self.exit_code is not None:
+                return
+        if len(self.buffer) > MAX_BUFFER:
+            self.buffer.clear()
+            self.reply_lines = []
+
+    def command(self, line):
+        if self.exit_code is not None:
+            return
+        parts = line.strip().split()
+        if len(parts) != 2 or parts[0] != "set" or parts[1] not in AVAILABLE:
+            return
+        if self.last_mode is None or not self.authenticated:
+            return
+        target = parts[1]
+        base = self.pending_target if self.pending_target is not None else self.last_mode
+        for cmd in mode_commands(base, target):
+            self.enqueue(cmd, "set")
+        self.pending_target = target
+        self.readback_seq += 1
+        GLib.timeout_add(READBACK_MS, self.readback, self.readback_seq)
+
+    def on_io(self, _fd, condition):
+        if condition & (GLib.IO_HUP | GLib.IO_ERR):
+            self.finish(EXIT_TRANSIENT, "the Skullcandy SPP channel closed")
+            return False
+        try:
+            data = os.read(self.fd, 4096)
+        except OSError as error:
+            self.finish(EXIT_TRANSIENT, "the Skullcandy SPP channel closed: %s" % error)
+            return False
+        if not data:
+            self.finish(EXIT_TRANSIENT, "the Skullcandy SPP channel closed")
+            return False
+        self.buffer += data
+        self.parse_buffer()
+        return self.exit_code is None
+
+    def listen_to_stdin(self):
+        GLib.io_add_watch(0, GLib.PRIORITY_DEFAULT,
+                          GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, self.on_stdin)
+
+    def on_stdin(self, _fd, condition):
+        if condition & (GLib.IO_HUP | GLib.IO_ERR):
+            self.finish(0)
+            return False
+        try:
+            chunk = os.read(0, 4096)
+        except OSError:
+            self.finish(0)
+            return False
+        if not chunk:
+            self.finish(0)
+            return False
+        self.pending += chunk.decode("utf-8", "replace")
+        while "\n" in self.pending:
+            line, self.pending = self.pending.split("\n", 1)
+            self.command(line)
+        return self.exit_code is None
+
+
+def find_device_path(bus, address):
+    wanted = address.upper()
+    objects = dbus.Interface(bus.get_object("org.bluez", "/"),
+                             "org.freedesktop.DBus.ObjectManager").GetManagedObjects()
+    fallback = None
+    for path, interfaces in objects.items():
+        device = interfaces.get("org.bluez.Device1")
+        if device and str(device.get("Address", "")).upper() == wanted:
+            if bool(device.get("Connected", False)):
+                return str(path)
+            if fallback is None:
+                fallback = str(path)
+    return fallback
+
+
+def main():
+    argv = sys.argv[1:]
+    if argv and argv[0] in ("-h", "--help"):
+        print(USAGE)
+        return 0
+    address = argv[0].strip() if argv else ""
+    name = argv[1] if len(argv) > 1 else ""
+    if len(argv) != 2 or not ADDRESS.match(address):
+        emit({"modes": False,
+              "error": "%s (not a Bluetooth address: %r)" % (USAGE, address)})
+        sys.exit(EXIT_SETUP)
+    if name not in MODELS:
+        emit({"modes": False, "error": "skullcandy-bridge has no row for %r" % name})
+        sys.exit(EXIT_SETUP)
+
+    dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
+    try:
+        bus = dbus.SystemBus()
+    except dbus.DBusException as error:
+        emit({"modes": False, "error": "no system bus: %s" % error.get_dbus_message()})
+        sys.exit(EXIT_TRANSIENT)
+
+    loop = GLib.MainLoop()
+    bridge = Bridge(bus, address, name, loop)
+
+    class Profile(dbus.service.Object):
+        @dbus.service.method("org.bluez.Profile1", in_signature="", out_signature="")
+        def Release(self):
+            bridge.finish(EXIT_TRANSIENT, "BlueZ released the Skullcandy profile")
+
+        @dbus.service.method("org.bluez.Profile1", in_signature="oha{sv}",
+                             out_signature="")
+        def NewConnection(self, path, fd, properties):
+            bridge.opened(fd.take())
+
+        @dbus.service.method("org.bluez.Profile1", in_signature="o", out_signature="")
+        def RequestDisconnection(self, path):
+            bridge.finish(EXIT_TRANSIENT, "the Skullcandy SPP channel closed")
+
+    Profile(bus, PROFILE_PATH)
+    bridge.listen_to_stdin()
+    bridge.register()
+
+    def stop(*_args):
+        bridge.finish(0)
+        return False
+
+    unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, stop)
+    unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, stop)
+
+    try:
+        if bridge.exit_code is None:
+            loop.run()
+    finally:
+        bridge.unregister()
+    sys.exit(bridge.exit_code or 0)
+
+
+if __name__ == "__main__":
+    arm_parent_death_signal()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except KeyboardInterrupt:
+        pass
+    except BaseException as error:
+        emit({"modes": False, "error": "%s: %s" % (type(error).__name__, error)})
+        sys.exit(EXIT_TRANSIENT)

@@ -1,0 +1,100 @@
+Skullcandy Crusher ANC 2 (model S6CAW, chip ab1568, firmware 5.1.0,
+modalias bluetooth:v0094p0004d0510), connected on Omarchy (kernel
+7.3.11-2-omarchy, BlueZ 5.88) on 2027-01-02. Owner: @Xarnattos.
+
+Redactions: the Classic Bluetooth address is masked as AA:BB:CC:00:00:05 and
+the device serial number (sn:) in AT.DEVINFO? is replaced with <REDACTED>.
+Nothing else is redacted.
+
+Channel: standard SPP, UUID 00001101-0000-1000-8000-00805f9b34fb, opened by an
+org.bluez.Profile1 registration and ConnectProfile. Speaks Bragi BOS AT ASCII
+commands terminated with CRLF; replies end with OK\r\n or ERROR\r\n.
+
+BlueZ org.bluez.Battery1 (HFP) reported 0x14 (20%) while AT.SYSINFO=battery
+reported 18% and then 17% during the same session.
+
+== 1. Full mode cycle: tools/skullcandy_probe.py --cycle off,anc,off,ambient,anc,ambient --listen 3 --redact-sn AA:BB:CC:00:00:05 ==
+
+  0.000s TX  41 54 2e 44 45 56 49 4e 46 4f 3f 0d 0a  | 'AT.DEVINFO?\r\n'
+  0.046s RX  2e 44 45 56 49 4e 46 4f 3a 0d 0a 09 74 79 70 65 3a 20 68 65 61 64 73 65 74 0d 0a 09 67 65 6e 64 65 72 3a 20 30 0d 0a 09 6d 61 6e 3a 20 53 6b 75 6c 6c 63 61 6e 64 79 2c 20 49 6e 63 2e 0d 0a 09 6d 6f 64 65 6c 3a 20 53 36 43 41 57 0d 0a 09 73 77 76 3a 20 31 2e 30 2e 30 0d 0a 09 66 77 76 3a 20 35 2e 31 2e 30 0d 0a 09 68 77 76 3a 20 30 2e 30 2e 31 0d 0a 09 72 65 76 3a 20 38 30 30 62 38 38 38 65 63 38 33 38 36 34 31 30 31 36 61 35 36 37 36 62 33 65 66 30 35 35 33 61 63 35 34 63 37 37 63 31 0d 0a 09 73 6e 3a 20 3c 52 45 44 41 43 54 45 44 3e 0d 0a 09 63 68 69 70 3a 20 61 62 31 35 36 38 0d 0a 09 6d 6e 3a 20 53 36 43 41 57 2d 52 37 34 30 0d 0a 4f 4b 0d 0a  | '.DEVINFO:\r\n\ttype: headset\r\n\tgender: 0\r\n\tman: Skullcandy, Inc.\r\n\tmodel: S6CAW\r\n\tswv: 1.0.0\r\n\tfwv: 5.1.0\r\n\thwv: 0.0.1\r\n\trev: 800b888ec838641016a5676b3ef0553ac54c77c1\r\n\tsn: <REDACTED>\r\n\tchip: ab1568\r\n\tmn: S6CAW-R740\r\nOK\r\n' [sn redacted]
+  0.046s     parsed devinfo={'type': 'headset', 'gender': '0', 'man': 'Skullcandy, Inc.', 'model': 'S6CAW', 'swv': '1.0.0', 'fwv': '5.1.0', 'hwv': '0.0.1', 'rev': '800b888ec838641016a5676b3ef0553ac54c77c1', 'sn': '<REDACTED>', 'chip': 'ab1568', 'mn': 'S6CAW-R740'}
+  0.046s TX  41 54 2e 55 49 41 55 44 49 4f 3f 0d 0a  | 'AT.UIAUDIO?\r\n'
+  0.084s RX  2e 55 49 41 55 44 49 4f 3a 0d 0a 61 75 64 69 6f 20 73 65 74 74 69 6e 67 73 3a 0d 0a 61 6e 63 3a 20 6f 66 66 0d 0a 6d 75 74 65 3a 20 6f 66 66 0d 0a 74 72 61 6e 73 70 61 72 65 6e 63 79 3a 20 6f 6e 0d 0a 73 70 70 3a 20 6f 66 66 0d 0a 69 61 70 3a 20 6f 66 66 0d 0a 4f 4b 0d 0a  | '.UIAUDIO:\r\naudio settings:\r\nanc: off\r\nmute: off\r\ntransparency: on\r\nspp: off\r\niap: off\r\nOK\r\n'
+  0.084s     parsed mode=ambient
+  0.084s TX  41 54 2e 53 59 53 49 4e 46 4f 3d 62 61 74 74 65 72 79 0d 0a  | 'AT.SYSINFO=battery\r\n'
+  0.105s RX  2e 53 59 53 49 4e 46 4f 3a 20 6c 6f 63 61 6c 3a 20 31 37 0d 0a 4f 4b 0d 0a  | '.SYSINFO: local: 17\r\nOK\r\n'
+  0.105s     parsed battery=17
+  0.105s == cycling modes: off,anc,off,ambient,anc,ambient (initial=ambient) ==
+  0.105s TX  41 54 2e 55 49 41 55 44 49 4f 3d 74 72 61 6e 73 70 61 72 65 6e 63 79 2c 6f 66 66 0d 0a  | 'AT.UIAUDIO=transparency,off\r\n'
+  0.169s RX  2e 55 49 41 55 44 49 4f 3a 74 72 61 6e 73 70 61 72 65 6e 63 79 2c 6f 66 66 0d 0a 4f 4b 0d 0a  | '.UIAUDIO:transparency,off\r\nOK\r\n'
+  0.519s TX  41 54 2e 55 49 41 55 44 49 4f 3f 0d 0a  | 'AT.UIAUDIO?\r\n'
+  0.553s RX  2e 55 49 41 55 44 49 4f 3a 0d 0a 61 75 64 69 6f 20 73 65 74 74 69 6e 67 73 3a 0d 0a 61 6e 63 3a 20 6f 66 66 0d 0a 6d 75 74 65 3a 20 6f 66 66 0d 0a 74 72 61 6e 73 70 61 72 65 6e 63 79 3a 20 6f 66 66 0d 0a 73 70 70 3a 20 6f 66 66 0d 0a 69 61 70 3a 20 6f 66 66 0d 0a 4f 4b 0d 0a  | '.UIAUDIO:\r\naudio settings:\r\nanc: off\r\nmute: off\r\ntransparency: off\r\nspp: off\r\niap: off\r\nOK\r\n'
+  0.553s     parsed mode=off
+  0.553s     set mode off -> actual=off (ok)
+  0.553s TX  41 54 2e 55 49 41 55 44 49 4f 3d 61 6e 63 2c 6f 6e 0d 0a  | 'AT.UIAUDIO=anc,on\r\n'
+  0.577s RX  2e 55 49 41 55 44 49 4f 3a 61 6e 63 2c 6f 6e 0d 0a  | '.UIAUDIO:anc,on\r\n'
+  0.618s RX  4f 4b 0d 0a  | 'OK\r\n'
+  0.968s TX  41 54 2e 55 49 41 55 44 49 4f 3f 0d 0a  | 'AT.UIAUDIO?\r\n'
+  1.003s RX  2e 55 49 41 55 44 49 4f 3a 0d 0a 61 75 64 69 6f 20 73 65 74 74 69 6e 67 73 3a 0d 0a 61 6e 63 3a 20 6f 6e 0d 0a 6d 75 74 65 3a 20 6f 66 66 0d 0a 74 72 61 6e 73 70 61 72 65 6e 63 79 3a 20 6f 66 66 0d 0a 73 70 70 3a 20 6f 66 66 0d 0a 69 61 70 3a 20 6f 66 66 0d 0a 4f 4b 0d 0a  | '.UIAUDIO:\r\naudio settings:\r\nanc: on\r\nmute: off\r\ntransparency: off\r\nspp: off\r\niap: off\r\nOK\r\n'
+  1.003s     parsed mode=anc
+  1.003s     set mode anc -> actual=anc (ok)
+  1.003s TX  41 54 2e 55 49 41 55 44 49 4f 3d 61 6e 63 2c 6f 66 66 0d 0a  | 'AT.UIAUDIO=anc,off\r\n'
+  1.043s RX  2e 55 49 41 55 44 49 4f 3a 61 6e 63 2c 6f 66 66 0d 0a  | '.UIAUDIO:anc,off\r\n'
+  1.064s RX  4f 4b 0d 0a  | 'OK\r\n'
+  1.415s TX  41 54 2e 55 49 41 55 44 49 4f 3f 0d 0a  | 'AT.UIAUDIO?\r\n'
+  1.452s RX  2e 55 49 41 55 44 49 4f 3a 0d 0a 61 75 64 69 6f 20 73 65 74 74 69 6e 67 73 3a 0d 0a 61 6e 63 3a 20 6f 66 66 0d 0a 6d 75 74 65 3a 20 6f 66 66 0d 0a 74 72 61 6e 73 70 61 72 65 6e 63 79 3a 20 6f 66 66 0d 0a 73 70 70 3a 20 6f 66 66 0d 0a 69 61 70 3a 20 6f 66 66 0d 0a 4f 4b 0d 0a  | '.UIAUDIO:\r\naudio settings:\r\nanc: off\r\nmute: off\r\ntransparency: off\r\nspp: off\r\niap: off\r\nOK\r\n'
+  1.452s     parsed mode=off
+  1.452s     set mode off -> actual=off (ok)
+  1.452s TX  41 54 2e 55 49 41 55 44 49 4f 3d 74 72 61 6e 73 70 61 72 65 6e 63 79 2c 6f 6e 0d 0a  | 'AT.UIAUDIO=transparency,on\r\n'
+  1.493s RX  2e 55 49 41 55 44 49 4f 3a 74 72 61 6e 73 70 61 72 65 6e 63 79 2c 6f 6e 0d 0a 4f 4b 0d 0a  | '.UIAUDIO:transparency,on\r\nOK\r\n'
+  1.843s TX  41 54 2e 55 49 41 55 44 49 4f 3f 0d 0a  | 'AT.UIAUDIO?\r\n'
+  1.877s RX  2e 55 49 41 55 44 49 4f 3a 0d 0a 61 75 64 69 6f 20 73 65 74 74 69 6e 67 73 3a 0d 0a 61 6e 63 3a 20 6f 66 66 0d 0a 6d 75 74 65 3a 20 6f 66 66 0d 0a 74 72 61 6e 73 70 61 72 65 6e 63 79 3a 20 6f 6e 0d 0a 73 70 70 3a 20 6f 66 66 0d 0a 69 61 70 3a 20 6f 66 66 0d 0a 4f 4b 0d 0a  | '.UIAUDIO:\r\naudio settings:\r\nanc: off\r\nmute: off\r\ntransparency: on\r\nspp: off\r\niap: off\r\nOK\r\n'
+  1.877s     parsed mode=ambient
+  1.877s     set mode ambient -> actual=ambient (ok)
+  1.877s TX  41 54 2e 55 49 41 55 44 49 4f 3d 61 6e 63 2c 6f 6e 0d 0a  | 'AT.UIAUDIO=anc,on\r\n'
+  1.899s RX  2e 55 49 41 55 44 49 4f 3a 61 6e 63 2c 6f 6e 0d 0a  | '.UIAUDIO:anc,on\r\n'
+  1.939s RX  4f 4b 0d 0a  | 'OK\r\n'
+  2.289s TX  41 54 2e 55 49 41 55 44 49 4f 3f 0d 0a  | 'AT.UIAUDIO?\r\n'
+  2.323s RX  2e 55 49 41 55 44 49 4f 3a 0d 0a 61 75 64 69 6f 20 73 65 74 74 69 6e 67 73 3a 0d 0a 61 6e 63 3a 20 6f 6e 0d 0a 6d 75 74 65 3a 20 6f 66 66 0d 0a 74 72 61 6e 73 70 61 72 65 6e 63 79 3a 20 6f 66 66 0d 0a 73 70 70 3a 20 6f 66 66 0d 0a 69 61 70 3a 20 6f 66 66 0d 0a 4f 4b 0d 0a  | '.UIAUDIO:\r\naudio settings:\r\nanc: on\r\nmute: off\r\ntransparency: off\r\nspp: off\r\niap: off\r\nOK\r\n'
+  2.323s     parsed mode=anc
+  2.323s     set mode anc -> actual=anc (ok)
+  2.323s TX  41 54 2e 55 49 41 55 44 49 4f 3d 74 72 61 6e 73 70 61 72 65 6e 63 79 2c 6f 6e 0d 0a  | 'AT.UIAUDIO=transparency,on\r\n'
+  2.344s RX  2e 55 49 41 55 44 49 4f 3a 74 72 61 6e 73 70 61 72 65 6e 63 79 2c 6f 6e 0d 0a  | '.UIAUDIO:transparency,on\r\n'
+  2.347s RX  4f 4b 0d 0a  | 'OK\r\n'
+  2.697s TX  41 54 2e 55 49 41 55 44 49 4f 3f 0d 0a  | 'AT.UIAUDIO?\r\n'
+  2.729s RX  2e 55 49 41 55 44 49 4f 3a 0d 0a 61 75 64 69 6f 20 73 65 74 74 69 6e 67 73 3a 0d 0a 61 6e 63 3a 20 6f 66 66 0d 0a 6d 75 74 65 3a 20 6f 66 66 0d 0a 74 72 61 6e 73 70 61 72 65 6e 63 79 3a 20 6f 6e 0d 0a 73 70 70 3a 20 6f 66 66 0d 0a 69 61 70 3a 20 6f 66 66 0d 0a 4f 4b 0d 0a  | '.UIAUDIO:\r\naudio settings:\r\nanc: off\r\nmute: off\r\ntransparency: on\r\nspp: off\r\niap: off\r\nOK\r\n'
+  2.729s     parsed mode=ambient
+  2.729s     set mode ambient -> actual=ambient (ok)
+  2.729s == listening 3.0s for unsolicited traffic ==
+  5.731s == restoring mode to ambient ==
+  5.732s TX  41 54 2e 55 49 41 55 44 49 4f 3d 74 72 61 6e 73 70 61 72 65 6e 63 79 2c 6f 6e 0d 0a  | 'AT.UIAUDIO=transparency,on\r\n'
+  5.803s RX  2e 55 49 41 55 44 49 4f 3a 74 72 61 6e 73 70 61 72 65 6e 63 79 2c 6f 6e 0d 0a 4f 4b 0d 0a  | '.UIAUDIO:transparency,on\r\nOK\r\n'
+  6.153s TX  41 54 2e 55 49 41 55 44 49 4f 3f 0d 0a  | 'AT.UIAUDIO?\r\n'
+  6.184s RX  2e 55 49 41 55 44 49 4f 3a 0d 0a 61 75 64 69 6f 20 73 65 74 74 69 6e 67 73 3a 0d 0a 61 6e 63 3a 20 6f 66 66 0d 0a 6d 75 74 65 3a 20 6f 66 66 0d 0a 74 72 61 6e 73 70 61 72 65 6e 63 79 3a 20 6f 6e 0d 0a 73 70 70 3a 20 6f 66 66 0d 0a 69 61 70 3a 20 6f 66 66 0d 0a 4f 4b 0d 0a  | '.UIAUDIO:\r\naudio settings:\r\nanc: off\r\nmute: off\r\ntransparency: on\r\nspp: off\r\niap: off\r\nOK\r\n'
+  6.184s     parsed mode=ambient
+  6.184s     set mode ambient -> actual=ambient (ok)
+
+== 2. Earlier read-only observations (same unit, same session) ==
+
+- Battery earlier in the session (AT.SYSINFO=battery):
+  '.SYSINFO: local: 18\r\nOK\r\n' (while BlueZ HFP reported 20%)
+- Unsolicited sink-status lines observed interleaved with AT replies:
+  'Sink Status: BT_SINK_IDLE.\r\n'
+  'Sink Status: STREAMING.\r\n'
+- Feature list (AT.FEATURE=info,0,5):
+  '.FEATURE: Fastmute Control,fastmute.fw.feature.bragi.com,forced,none,disabled\r\n.FEATURE: Tile Find Me,findme.fw.feature.thetileapp.com,forced,none,enabled\r\n.FEATURE: Spotify One Touch,onetouch.fw.feature.spotify.com,forced,none,enabled\r\n.FEATURE: Remote Control,remote.fw.feature.bragi.com,forced,none,enabled\r\n.FEATURE: Latency Mode,lowlatencyaudio.fw.feature.bragi.com,forced,none,disabled\r\nOK\r\n'
+
+== 3. Negative results ==
+
+- AT.LATENCY? returned '.LATENCY: gaming_mode,off\r\nOK\r\n' and AT.LATENCY=?
+  returned '.LATENCY:=gaming_mode,(on,off,permanently)\r\nOK\r\n', but both
+  AT.LATENCY=gaming_mode,on and AT.LATENCY=gaming_mode,off returned 'ERROR\r\n'
+  (matching Latency Mode disabled in AT.FEATURE=info,0,5). Latency is therefore
+  not exposed by skullcandy-bridge.
+- AT.CRUSHER? and AT.MIMI? answered, AT.SYSINFO=voltage answered (3707 mV),
+  and AT.POWER? answered (Timeout 60 minutes); none are exposed because the
+  panel contract has no matching control.
+- Other RFCOMM vendor UUIDs on this unit:
+  0000ff01-0000-1000-8000-00805f9b34ff: connect timed out.
+  9b26d8c0-a8ed-440b-95b0-c4714a518bcc: br-connection-aborted-by-local.
+  fa349b5f-8050-0030-0010-00001bbb231d: br-connection-aborted-by-local.

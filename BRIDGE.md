@@ -1,8 +1,8 @@
 # The bridge contract
 
 A bridge is one process that holds one link to one device and mirrors its
-listening mode — or, where the device has none, its battery. Thirteen exist — `jbl-bridge`, `sony-bridge`, `samsung-bridge`,
-`nothing-bridge`, `xiaomi-bridge`, `soundcore-bridge`, `oppo-bridge`, `bose-bridge`, `tozo-bridge`, `huawei-bridge`, `redmi-bridge`, `earfun-bridge`, `airoha-bridge` — and the shell does not
+listening mode — or, where the device has none, its battery. Fourteen exist — `jbl-bridge`, `sony-bridge`, `samsung-bridge`,
+`nothing-bridge`, `xiaomi-bridge`, `soundcore-bridge`, `oppo-bridge`, `bose-bridge`, `tozo-bridge`, `huawei-bridge`, `redmi-bridge`, `earfun-bridge`, `airoha-bridge`, `skullcandy-bridge` — and the shell does not
 care which is running: they all print the same lines, read the same commands
 and end the same four ways. This file is that contract, written once. A
 bridge's docstring says what is particular to its protocol and points here
@@ -184,6 +184,25 @@ the Fast Pair stream's. The earbuds neither acknowledge a set nor announce a
 change, so after a set the bridge asks every second, at most five times, until
 they report the mode that was set, and asks again every 10 s besides. Exit 3
 means the mode get went unanswered twice.
+
+
+### Skullcandy Crusher ANC 2 extension
+
+`skullcandy-bridge <classic-address> <reported-name>` opens standard SPP
+(`00001101-0000-1000-8000-00805f9b34fb`) through a Profile1 and accepts only
+its owner's model row (`"Crusher ANC 2"`). It speaks Bragi BOS AT ASCII
+commands terminated by CRLF: `AT.DEVINFO?` authenticates `man: Skullcandy,
+Inc.` (a mismatch, `ERROR`, or timeout is exit 3), `AT.UIAUDIO?` reports
+`available` `off`, `anc`, `ambient` (shown as `Stay-Aware` via `modeLabels` in
+`Model.js`), and `AT.SYSINFO=battery` reports exact 1% headset battery as
+`battery: {"headset": N, "charging": []}`. Mode changes (`set anc`,
+`set ambient`, `set off`) are confirmed by readback before publishing and
+polled every 10 s alongside battery. `latency` is not exposed because
+firmware 5.1.0 marks Latency Mode disabled and rejects
+`AT.LATENCY=gaming_mode,on|off` with `ERROR`. The `skullcandy` row in
+`BACKENDS` sits above `bose` because the Crusher ANC 2 also lists Bose's
+vendor UUIDs; matching the reported name together with the Airoha RACE UUID
+keeps Bose headsets on `bose-bridge`.
 
 
 ### Soundcore Liberty 4 Pro extension

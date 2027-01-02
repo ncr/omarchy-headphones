@@ -3111,3 +3111,65 @@ All 14 live read/write/restore checks through `jblrtk-bridge` passed (exit 0,
 including `eq off` → `off` and `eq jazz` → `jazz`). Commands `0x91`, `0x42`,
 `0x51`, `0x77`, `0x23`, `0x9e`, `0x9d`, `0x9f`, `0x78`, `0x79`, `0x40` and
 `0xa2` returned `aa ee` error frames and are not exposed.
+
+## Skullcandy Crusher ANC 2 — Bragi BOS AT over SPP
+
+A **Skullcandy Crusher ANC 2** (`AA:BB:CC:00:00:05`, model `S6CAW`, chip
+`ab1568`, firmware `5.1.0`, modalias `bluetooth:v0094p0004d0510`) serves no
+Google Fast Pair Message Stream; BlueZ `org.bluez.Battery1` (HFP) reports
+rounded 10% steps (`0x14`, 20% while the headset itself reported 18% and then
+17%). It lists both Bose vendor UUIDs (`00000000-deca-fade-deca-deafdecacaff`
+and `9b26d8c0-a8ed-440b-95b0-c4714a518bcc`) alongside the Airoha RACE UUID
+(`00000000-0000-0000-0099-aabbccddeeff`) and standard SPP
+(`00001101-0000-1000-8000-00805f9b34fb`). Its `BACKENDS` row therefore sits
+above `bose` and claims the reported name `"Crusher ANC 2"` together with
+`00000000-0000-0000-0099-aabbccddeeff`, keeping every Bose and JBL Tour Pro 3
+headset on its own bridge.
+
+Standard SPP speaks Bragi BOS AT ASCII commands terminated with `\r\n`,
+answered by `OK\r\n` or `ERROR\r\n`. Unsolicited `Sink Status: BT_SINK_IDLE.`
+and `Sink Status: STREAMING.` lines can arrive interleaved with replies and
+are ignored. Captures: [`docs/captures/skullcandy-crusher-anc-2.txt`](docs/captures/skullcandy-crusher-anc-2.txt)
+and [`docs/captures/skullcandy-crusher-anc-2-bluetoothctl.txt`](docs/captures/skullcandy-crusher-anc-2-bluetoothctl.txt)
+(serial redacted, MAC masked).
+
+| feature | command | observed reply | in the plugin |
+|:--|:--|:--|:--|
+| device authentication | `AT.DEVINFO?` | `.DEVINFO: ... man: Skullcandy, Inc. ... model: S6CAW ... fwv: 5.1.0 ... chip: ab1568 ... OK` | yes: verifies `man: Skullcandy, Inc.` |
+| read listening mode | `AT.UIAUDIO?` | `.UIAUDIO:\r\naudio settings:\r\nanc: on\|off\r\nmute: off\r\ntransparency: on\|off\r\nspp: off\r\niap: off\r\nOK` | yes: `off` / `anc` / `ambient` (labeled Stay-Aware) |
+| read battery (1% precision) | `AT.SYSINFO=battery` | `.SYSINFO: local: 17\r\nOK` (also `18` earlier while HFP read `20`) | yes: `battery.headset` |
+| enable ANC | `AT.UIAUDIO=anc,on` | `.UIAUDIO:anc,on\r\nOK` (auto-disables `transparency`) | yes: `set anc` |
+| disable ANC | `AT.UIAUDIO=anc,off` | `.UIAUDIO:anc,off\r\nOK` | yes: `set off` from ANC |
+| enable Stay-Aware | `AT.UIAUDIO=transparency,on` | `.UIAUDIO:transparency,on\r\nOK` (auto-disables `anc`) | yes: `set ambient` |
+| disable Stay-Aware | `AT.UIAUDIO=transparency,off` | `.UIAUDIO:transparency,off\r\nOK` | yes: `set off` from Stay-Aware |
+
+(If `set off` arrives while the bridge already believes the mode is `off`, it
+sends `AT.UIAUDIO=anc,off` and `AT.UIAUDIO=transparency,off` as a defensive
+fallback in case a physical button changed mode between 10 s polls; that
+already-off case was not separately captured.)
+
+A set acknowledgement can arrive split across reads (`.UIAUDIO:anc,on\r\n`
+then `OK\r\n`). `skullcandy-bridge` never publishes optimistically: it reads
+back `AT.UIAUDIO?` after each set and polls `AT.UIAUDIO?` and
+`AT.SYSINFO=battery` every 10 s.
+
+Live confirmation ([`docs/captures/skullcandy-crusher-anc-2-live.json`](docs/captures/skullcandy-crusher-anc-2-live.json)):
+all IPC checks passed through the running plugin — `off`, `anc`, and `ambient`
+(Stay-Aware) each reported back in `0.55–0.57 s`, `talkthru` returned
+`unavailable`, exact battery read `17%` (vs HFP `20%`), refresh preserved mode
+and battery, reconnect exited cleanly and recovered both mode and `17%` battery,
+post-reconnect `setModeFor anc` succeeded, and initial mode `ambient` was
+restored.
+
+**Negative results and limits:**
+
+- `AT.LATENCY?` returned `.LATENCY: gaming_mode,off` and `AT.LATENCY=?` listed
+  `gaming_mode,(on,off,permanently)`, but both `AT.LATENCY=gaming_mode,on` and
+  `AT.LATENCY=gaming_mode,off` returned `ERROR` (matching `Latency Mode ...
+  disabled` in `AT.FEATURE=info,0,5`). Low latency is not exposed.
+- Other vendor RFCOMM UUIDs (`0000ff01-...` timed out; `9b26d8c0-...` and
+  `fa349b5f-...` aborted by local) were not used.
+- `AT.CRUSHER?`, `AT.MIMI?`, `AT.SYSINFO=voltage`, and `AT.POWER?` answered
+  but have no matching panel control and are not exposed.
+- **Not tested:** charging state indication, simultaneous second-device peer
+  isolation, and acoustic noise-reduction measurements.
