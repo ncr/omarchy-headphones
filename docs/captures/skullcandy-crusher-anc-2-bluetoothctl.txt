@@ -1,0 +1,36 @@
+# bluetoothctl info for the Skullcandy Crusher ANC 2, connected on Omarchy (BlueZ 5.88). The address is masked.
+Device AA:BB:CC:00:00:05 (public)
+	Name: Crusher ANC 2
+	Alias: Crusher ANC 2
+	Class: 0x00240404 (2360324)
+	Icon: audio-headset
+	Paired: yes
+	Bonded: yes
+	Trusted: yes
+	Blocked: no
+	Connected: yes
+	WakeAllowed: yes
+	LegacyPairing: no
+	CablePairing: no
+	UUID: Vendor specific           (00000000-0000-0000-0099-aabbccddeeff)
+	UUID: Vendor specific           (00000000-deca-fade-deca-deafdecacaff)
+	UUID: Serial Port               (00001101-0000-1000-8000-00805f9b34fb)
+	UUID: Headset                   (00001108-0000-1000-8000-00805f9b34fb)
+	UUID: Audio Sink                (0000110b-0000-1000-8000-00805f9b34fb)
+	UUID: A/V Remote Control Target (0000110c-0000-1000-8000-00805f9b34fb)
+	UUID: Advanced Audio Distribu.. (0000110d-0000-1000-8000-00805f9b34fb)
+	UUID: A/V Remote Control        (0000110e-0000-1000-8000-00805f9b34fb)
+	UUID: Handsfree                 (0000111e-0000-1000-8000-00805f9b34fb)
+	UUID: Human Interface Device... (00001124-0000-1000-8000-00805f9b34fb)
+	UUID: PnP Information           (00001200-0000-1000-8000-00805f9b34fb)
+	UUID: Vendor specific           (0000ff01-0000-1000-8000-00805f9b34ff)
+	UUID: Vendor specific           (9b26d8c0-a8ed-440b-95b0-c4714a518bcc)
+	UUID: Vendor specific           (fa349b5f-8050-0030-0010-00001bbb231d)
+	Modalias: bluetooth:v0094p0004d0510
+	Connectable: yes
+	Battery Percentage: 0x14 (20)
+DBG: cs_proxies is empty
+	BREDR.Paired: yes
+	BREDR.Bonded: yes
+	BREDR.Connected: yes
+	BREDR.Connectable: yes

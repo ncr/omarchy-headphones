@@ -1,6 +1,6 @@
 # Omaphones for Omarchy
 
-<p align="center"><b>JBL</b> &nbsp;·&nbsp; <b>Sony</b> &nbsp;·&nbsp; <b>Samsung</b> &nbsp;·&nbsp; <b>Nothing / CMF</b> &nbsp;·&nbsp; <b>Soundcore</b> &nbsp;·&nbsp; <b>Xiaomi</b> &nbsp;·&nbsp; <b>OPPO</b> &nbsp;·&nbsp; <b>Bose</b> &nbsp;·&nbsp; <b>TOZO</b> &nbsp;·&nbsp; <b>Huawei</b> &nbsp;·&nbsp; <b>Redmi</b> &nbsp;·&nbsp; <b>EarFun</b> &nbsp;·&nbsp; <b>QCY</b></p>
+<p align="center"><b>JBL</b> &nbsp;·&nbsp; <b>Sony</b> &nbsp;·&nbsp; <b>Samsung</b> &nbsp;·&nbsp; <b>Nothing / CMF</b> &nbsp;·&nbsp; <b>Soundcore</b> &nbsp;·&nbsp; <b>Xiaomi</b> &nbsp;·&nbsp; <b>OPPO</b> &nbsp;·&nbsp; <b>Bose</b> &nbsp;·&nbsp; <b>TOZO</b> &nbsp;·&nbsp; <b>Huawei</b> &nbsp;·&nbsp; <b>Redmi</b> &nbsp;·&nbsp; <b>EarFun</b> &nbsp;·&nbsp; <b>Skullcandy</b> &nbsp;·&nbsp; <b>QCY</b></p>
 
 <p align="center"><b>Battery levels and noise-cancellation control for Bluetooth headphones, in the Omarchy bar.</b></p>
 
@@ -189,6 +189,17 @@ Headphones not on the list? [Add yours](#add-your-own-headphones).
 </tr>
 </table>
 
+<table>
+<tr>
+<td width="50%"><img src="docs/gallery/skullcandy-crusher-anc-2.png" alt="Skullcandy Crusher ANC 2: one battery (17%), Off / ANC / Stay-Aware" width="100%"></td>
+<td width="50%"></td>
+</tr>
+<tr>
+<td align="center">Skullcandy Crusher ANC 2 — <a href="https://github.com/Xarnattos">@Xarnattos</a></td>
+<td align="center"></td>
+</tr>
+</table>
+
 ## What it does
 
 - **Battery level** — per earbud and the case, or the single battery of
@@ -258,6 +269,7 @@ same idea, built for Apple's own protocol, and the plugin this one is modelled o
 | HUAWEI FreeBuds SE 2 (earbuds) | <img src="docs/icons/yes.svg" width="14" alt="yes"> left, right, case | <img src="docs/icons/no.svg" width="14" alt="no"> none — the model has no noise control | [@defkode](https://github.com/defkode) |
 | HUAWEI FreeBuds SE 3 (earbuds) | <img src="docs/icons/yes.svg" width="14" alt="yes"> left, right, case | <img src="docs/icons/no.svg" width="14" alt="no"> none — the model has no noise control | [@defkode](https://github.com/defkode) |
 | QCY H3 (over-ear)     | <img src="docs/icons/yes.svg" width="14" alt="yes"> one figure (BlueZ) | <img src="docs/icons/no.svg" width="14" alt="no"> none — its Serial Port channel answers none of the QCY reads (see [PROTOCOL.md](PROTOCOL.md#qcy-h3-battery-only-no-reachable-control-channel)) | [@carraly](https://github.com/carraly) |
+| Skullcandy Crusher ANC 2 (over-ear) | <img src="docs/icons/yes.svg" width="14" alt="yes"> one figure (1% precision over SPP) | <img src="docs/icons/yes.svg" width="14" alt="yes"> Off · ANC · Stay-Aware | [@Xarnattos](https://github.com/Xarnattos) |
 | other Fast Pair headphones  | <img src="docs/icons/yes.svg" width="14" alt="yes"> expected          | <img src="docs/icons/unknown.svg" width="14" alt="untested">                                    | —                              |
 
 CMF Headphone Pro's connection, reconnect recovery and all panel controls were

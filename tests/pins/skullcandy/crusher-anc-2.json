@@ -1,0 +1,200 @@
+{
+  "model": "Crusher ANC 2",
+  "owner": "Xarnattos",
+  "bridge": "skullcandy-bridge",
+  "capture": "docs/captures/skullcandy-crusher-anc-2.txt",
+  "notes": "Bragi BOS AT over standard SPP (00001101-0000-1000-8000-00805f9b34fb), firmware 5.1.0, chip ab1568, model S6CAW. AT.DEVINFO? authenticates Skullcandy, Inc.; AT.UIAUDIO? reports anc/transparency -> off/anc/ambient (labeled Stay-Aware in Model.js); AT.SYSINFO=battery reports exact 1% headset battery. AT.LATENCY=gaming_mode,on|off returned ERROR on firmware 5.1.0 and is omitted. All TX/RX hex frames are verbatim from docs/captures/skullcandy-crusher-anc-2.txt (sn redacted, MAC masked).",
+  "session": {},
+  "steps": [
+    {
+      "call": "open",
+      "note": "channel opens: enqueue AT.DEVINFO?, AT.UIAUDIO?, AT.SYSINFO=battery; only AT.DEVINFO? goes out first"
+    },
+    {
+      "sent": [
+        "41 54 2e 44 45 56 49 4e 46 4f 3f 0d 0a"
+      ]
+    },
+    {
+      "device": "2e 44 45 56 49 4e 46 4f 3a 0d 0a 09 74 79 70 65 3a 20 68 65 61 64 73 65 74 0d 0a 09 67 65 6e 64 65 72 3a 20 30 0d 0a 09 6d 61 6e 3a 20 53 6b 75 6c 6c 63 61 6e 64 79 2c 20 49 6e 63 2e 0d 0a 09 6d 6f 64 65 6c 3a 20 53 36 43 41 57 0d 0a 09 73 77 76 3a 20 31 2e 30 2e 30 0d 0a 09 66 77 76 3a 20 35 2e 31 2e 30 0d 0a 09 68 77 76 3a 20 30 2e 30 2e 31 0d 0a 09 72 65 76 3a 20 38 30 30 62 38 38 38 65 63 38 33 38 36 34 31 30 31 36 61 35 36 37 36 62 33 65 66 30 35 35 33 61 63 35 34 63 37 37 63 31 0d 0a 09 73 6e 3a 20 3c 52 45 44 41 43 54 45 44 3e 0d 0a 09 63 68 69 70 3a 20 61 62 31 35 36 38 0d 0a 09 6d 6e 3a 20 53 36 43 41 57 2d 52 37 34 30 0d 0a 4f 4b 0d 0a",
+      "note": "AT.DEVINFO? reply (sn redacted) authenticates Skullcandy, Inc. and sends AT.UIAUDIO?"
+    },
+    {
+      "sent_last": "41 54 2e 55 49 41 55 44 49 4f 3f 0d 0a"
+    },
+    {
+      "line_count": 0
+    },
+    {
+      "device": "2e 55 49 41 55 44 49 4f 3a 0d 0a 61 75 64 69 6f 20 73 65 74 74 69 6e 67 73 3a 0d 0a 61 6e 63 3a 20 6f 66 66 0d 0a 6d 75 74 65 3a 20 6f 66 66 0d 0a 74 72 61 6e 73 70 61 72 65 6e 63 79 3a 20 6f 6e 0d 0a 73 70 70 3a 20 6f 66 66 0d 0a 69 61 70 3a 20 6f 66 66 0d 0a 4f 4b 0d 0a",
+      "note": "initial mode ambient (Stay-Aware) published; AT.SYSINFO=battery goes out next"
+    },
+    {
+      "sent_last": "41 54 2e 53 59 53 49 4e 46 4f 3d 62 61 74 74 65 72 79 0d 0a"
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ]
+      }
+    },
+    {
+      "device": "2e 53 59 53 49 4e 46 4f 3a 20 6c 6f 63 61 6c 3a 20 31 37 0d 0a 4f 4b 0d 0a",
+      "note": "exact 1% battery (17%, vs BlueZ HFP 20%)"
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "battery": {
+          "headset": 17,
+          "charging": []
+        }
+      }
+    },
+    {
+      "command": "set off"
+    },
+    {
+      "sent_last": "41 54 2e 55 49 41 55 44 49 4f 3d 74 72 61 6e 73 70 61 72 65 6e 63 79 2c 6f 66 66 0d 0a"
+    },
+    {
+      "line_count": 2,
+      "note": "no optimistic publish before readback"
+    },
+    {
+      "device": "2e 55 49 41 55 44 49 4f 3a 74 72 61 6e 73 70 61 72 65 6e 63 79 2c 6f 66 66 0d 0a 4f 4b 0d 0a"
+    },
+    {
+      "line_count": 2
+    },
+    {
+      "call": "readback"
+    },
+    {
+      "sent_last": "41 54 2e 55 49 41 55 44 49 4f 3f 0d 0a"
+    },
+    {
+      "device": "2e 55 49 41 55 44 49 4f 3a 0d 0a 61 75 64 69 6f 20 73 65 74 74 69 6e 67 73 3a 0d 0a 61 6e 63 3a 20 6f 66 66 0d 0a 6d 75 74 65 3a 20 6f 66 66 0d 0a 74 72 61 6e 73 70 61 72 65 6e 63 79 3a 20 6f 66 66 0d 0a 73 70 70 3a 20 6f 66 66 0d 0a 69 61 70 3a 20 6f 66 66 0d 0a 4f 4b 0d 0a"
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "off",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "battery": {
+          "headset": 17,
+          "charging": []
+        }
+      }
+    },
+    {
+      "command": "set anc"
+    },
+    {
+      "sent_last": "41 54 2e 55 49 41 55 44 49 4f 3d 61 6e 63 2c 6f 6e 0d 0a"
+    },
+    {
+      "device": "2e 55 49 41 55 44 49 4f 3a 61 6e 63 2c 6f 6e 0d 0a",
+      "note": "real split read part 1 from capture"
+    },
+    {
+      "device": "4f 4b 0d 0a",
+      "note": "real split read part 2 from capture"
+    },
+    {
+      "call": "readback"
+    },
+    {
+      "device": "2e 55 49 41 55 44 49 4f 3a 0d 0a 61 75 64 69 6f 20 73 65 74 74 69 6e 67 73 3a 0d 0a 61 6e 63 3a 20 6f 6e 0d 0a 6d 75 74 65 3a 20 6f 66 66 0d 0a 74 72 61 6e 73 70 61 72 65 6e 63 79 3a 20 6f 66 66 0d 0a 73 70 70 3a 20 6f 66 66 0d 0a 69 61 70 3a 20 6f 66 66 0d 0a 4f 4b 0d 0a"
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "anc",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "battery": {
+          "headset": 17,
+          "charging": []
+        }
+      }
+    },
+    {
+      "command": "set ambient"
+    },
+    {
+      "sent_last": "41 54 2e 55 49 41 55 44 49 4f 3d 74 72 61 6e 73 70 61 72 65 6e 63 79 2c 6f 6e 0d 0a"
+    },
+    {
+      "device": "2e 55 49 41 55 44 49 4f 3a 74 72 61 6e 73 70 61 72 65 6e 63 79 2c 6f 6e 0d 0a 4f 4b 0d 0a"
+    },
+    {
+      "call": "readback"
+    },
+    {
+      "device": "2e 55 49 41 55 44 49 4f 3a 0d 0a 61 75 64 69 6f 20 73 65 74 74 69 6e 67 73 3a 0d 0a 61 6e 63 3a 20 6f 66 66 0d 0a 6d 75 74 65 3a 20 6f 66 66 0d 0a 74 72 61 6e 73 70 61 72 65 6e 63 79 3a 20 6f 6e 0d 0a 73 70 70 3a 20 6f 66 66 0d 0a 69 61 70 3a 20 6f 66 66 0d 0a 4f 4b 0d 0a"
+    },
+    {
+      "line": {
+        "modes": true,
+        "mode": "ambient",
+        "available": [
+          "off",
+          "anc",
+          "ambient"
+        ],
+        "battery": {
+          "headset": 17,
+          "charging": []
+        }
+      }
+    },
+    {
+      "command": "set talkthru",
+      "note": "unsupported commands send nothing"
+    },
+    {
+      "command": "latency on"
+    },
+    {
+      "command": "level 3"
+    },
+    {
+      "command": "voice on"
+    },
+    {
+      "sent": [
+        "41 54 2e 44 45 56 49 4e 46 4f 3f 0d 0a",
+        "41 54 2e 55 49 41 55 44 49 4f 3f 0d 0a",
+        "41 54 2e 53 59 53 49 4e 46 4f 3d 62 61 74 74 65 72 79 0d 0a",
+        "41 54 2e 55 49 41 55 44 49 4f 3d 74 72 61 6e 73 70 61 72 65 6e 63 79 2c 6f 66 66 0d 0a",
+        "41 54 2e 55 49 41 55 44 49 4f 3f 0d 0a",
+        "41 54 2e 55 49 41 55 44 49 4f 3d 61 6e 63 2c 6f 6e 0d 0a",
+        "41 54 2e 55 49 41 55 44 49 4f 3f 0d 0a",
+        "41 54 2e 55 49 41 55 44 49 4f 3d 74 72 61 6e 73 70 61 72 65 6e 63 79 2c 6f 6e 0d 0a",
+        "41 54 2e 55 49 41 55 44 49 4f 3f 0d 0a"
+      ]
+    },
+    {
+      "exit": null
+    }
+  ]
+}

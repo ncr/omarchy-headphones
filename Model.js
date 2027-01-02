@@ -614,6 +614,16 @@ var BACKENDS = [
     ambient: { min: 1, max: 5, voice: "Wind noise reduction", command: "wind", key: "Wind" } },
   { name: "oppo", bridge: "oppo-bridge",
     uuids: [OPPO_HEYMELODY_UUID], args: ["address"] },
+  { name: "skullcandy", bridge: "skullcandy-bridge",
+    // Off / ANC / Stay-Aware and 1% headset battery over Bragi BOS AT on
+    // standard SPP. Above `bose` because the Crusher ANC 2 also lists
+    // Bose's two vendor UUIDs (deca-fade and 9b26d8c0), which would
+    // otherwise hand it to bose-bridge; matching the reported name with the
+    // Airoha RACE UUID keeps every Bose headset on bose.
+    modelNames: ["Crusher ANC 2"],
+    modelUuids: [AIROHA_RACE_UUID],
+    args: ["address", "name"],
+    modeLabels: { ambient: "Stay-Aware" } },
   { name: "bose", bridge: "bose-bridge",
     // BMAP lives on a raw RFCOMM channel, not on a claimed UUID; the two
     // claims are the QC45's actual vendor UUIDs. The first also serves an
